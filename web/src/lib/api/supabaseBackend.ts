@@ -115,15 +115,21 @@ export class SupabaseBackend implements PelotonBackend {
     password: string,
     displayName: string,
   ): Promise<UserProfile> {
-    const { error } = await this.client.auth.signUp({
+    const { data, error } = await this.client.auth.signUp({
       email,
       password,
-      options: { data: { display_name: displayName.trim() } },
+      options: {
+        data: { display_name: displayName.trim() },
+        emailRedirectTo: window.location.origin + window.location.pathname,
+      },
     });
     if (error) throw new Error(error.message);
+    if (!data.session) {
+      throw new Error('CONFIRM_EMAIL:Check your inbox to confirm your email address, then sign in.');
+    }
     const user = await this.getCurrentUser();
     if (!user) {
-      throw new Error('Check your email to confirm your account, then sign in.');
+      throw new Error('CONFIRM_EMAIL:Check your inbox to confirm your email address, then sign in.');
     }
     return user;
   }
@@ -144,10 +150,14 @@ export class SupabaseBackend implements PelotonBackend {
   async getRidersCatalog(): Promise<Rider[]> {
     if (this.ridersCache) return this.ridersCache;
 
+    // Load bundled static UCI DataRide catalog (portraits, 2026 official results, UCI links)
+    const staticRiders = await loadStaticRiderCatalog().catch(() => [] as Rider[]);
+    const staticBySlug = new Map(staticRiders.map((r) => [r.pcsSlug, r]));
+
     const { data: riderRows, error } = await this.client
       .from('riders')
       .select(
-        'id, pcs_slug, full_name, nationality, team_name, team_code, team_division, birthdate, weight_kg, height_cm, photo_url, rider_type, specialty_scores, uci_points_current_season, uci_points_prev_season, uci_rank',
+        'id, pcs_slug, uci_id, uci_object_id, uci_profile_url, full_name, nationality, team_name, team_code, team_division, birthdate, weight_kg, height_cm, photo_url, rider_type, specialty_scores, uci_points_current_season, uci_points_prev_season, uci_rank',
       )
       .eq('active', true)
       .eq('team_division', 'WT')
@@ -155,7 +165,7 @@ export class SupabaseBackend implements PelotonBackend {
 
     // If Supabase tables aren't seeded yet, gracefully fall back to the bundled static catalog
     if (error || !riderRows || riderRows.length === 0) {
-      this.ridersCache = await loadStaticRiderCatalog();
+      this.ridersCache = staticRiders;
       return this.ridersCache;
     }
 
@@ -220,32 +230,43 @@ export class SupabaseBackend implements PelotonBackend {
 
     this.ridersCache = riderRows.map((row) => {
       const id = Number(row.id);
+      const slug = String(row.pcs_slug);
+      const fallback = staticBySlug.get(slug);
       const parsedType = RiderTypeSchema.safeParse(row.rider_type);
       const parsedSpec = SpecialtyScoresSchema.safeParse(row.specialty_scores);
       const parsedBreakdown = UciBreakdownSchema.safeParse(row.specialty_scores);
+      const dbResults = resultsByRider.get(id);
+      const dbUpcoming = upcomingByRider.get(id);
+      const dbHistory = historyByRider.get(id);
+
       return {
         id,
-        pcsSlug: String(row.pcs_slug),
+        pcsSlug: slug,
+        uciId: row.uci_id ? String(row.uci_id) : fallback?.uciId,
+        uciObjectId: row.uci_object_id !== null ? Number(row.uci_object_id) : fallback?.uciObjectId,
+        uciProfileUrl: row.uci_profile_url ? String(row.uci_profile_url) : fallback?.uciProfileUrl,
         fullName: String(row.full_name),
         nationality: String(row.nationality).slice(0, 2).toUpperCase(),
         teamName: String(row.team_name),
         teamCode: String(row.team_code),
         teamDivision: 'WT',
-        birthdate: row.birthdate ? String(row.birthdate) : null,
-        weightKg: row.weight_kg !== null ? Number(row.weight_kg) : null,
-        heightCm: row.height_cm !== null ? Number(row.height_cm) : null,
-        photoUrl: row.photo_url ? String(row.photo_url) : null,
-        riderType: parsedType.success ? parsedType.data : 'All-Rounder',
-        uciBreakdown: parsedBreakdown.success ? parsedBreakdown.data : undefined,
+        birthdate: row.birthdate ? String(row.birthdate) : (fallback?.birthdate ?? null),
+        weightKg: row.weight_kg !== null ? Number(row.weight_kg) : (fallback?.weightKg ?? null),
+        heightCm: row.height_cm !== null ? Number(row.height_cm) : (fallback?.heightCm ?? null),
+        photoUrl: row.photo_url ? String(row.photo_url) : (fallback?.photoUrl ?? null),
+        riderType: parsedType.success ? parsedType.data : (fallback?.riderType ?? 'All-Rounder'),
+        uciBreakdown: parsedBreakdown.success ? parsedBreakdown.data : fallback?.uciBreakdown,
         specialtyScores: parsedSpec.success
           ? parsedSpec.data
           : { oneDay: 0, gc: 0, tt: 0, sprint: 0, climber: 0 },
         uciPointsCurrentSeason: Number(row.uci_points_current_season ?? 0),
         uciPointsPrevSeason: Number(row.uci_points_prev_season ?? 0),
-        uciRank: row.uci_rank !== null ? Number(row.uci_rank) : null,
-        results: resultsByRider.get(id) ?? [],
-        upcomingRaces: upcomingByRider.get(id) ?? [],
-        pointsHistory: historyByRider.get(id) ?? [],
+        uciRank: row.uci_rank !== null ? Number(row.uci_rank) : (fallback?.uciRank ?? null),
+        results: dbResults && dbResults.length > 0 ? dbResults : (fallback?.results ?? []),
+        upcomingRaces:
+          dbUpcoming && dbUpcoming.length > 0 ? dbUpcoming : (fallback?.upcomingRaces ?? []),
+        pointsHistory:
+          dbHistory && dbHistory.length > 0 ? dbHistory : (fallback?.pointsHistory ?? []),
       };
     });
 

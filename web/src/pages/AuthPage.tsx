@@ -97,7 +97,12 @@ export function AuthPage() {
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed');
+      const msg = err instanceof Error ? err.message : 'Authentication failed';
+      if (msg.startsWith('CONFIRM_EMAIL:')) {
+        setNotice(msg.replace('CONFIRM_EMAIL:', ''));
+      } else {
+        setError(msg);
+      }
     } finally {
       setSubmitting(false);
     }
