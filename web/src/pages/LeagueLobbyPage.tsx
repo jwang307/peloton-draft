@@ -7,18 +7,19 @@ import {
   Copy,
   Globe,
   Lock,
+  Pencil,
   Play,
+  Settings,
   Shuffle,
-  Trash2,
-  UserPlus,
 } from 'lucide-react';
 import { backend } from '../lib/api';
 import { useApp } from '../contexts/AppContext';
+import { LeagueSettingsModal } from '../components/LeagueSettingsModal';
 import type { LeagueSnapshot, OnlineMember } from '../types/domain';
 
 export function LeagueLobbyPage() {
   const { leagueId } = useParams<{ leagueId: string }>();
-  const { user, backendMode } = useApp();
+  const { user } = useApp();
   const navigate = useNavigate();
 
   const [snapshot, setSnapshot] = useState<LeagueSnapshot | null>(null);
@@ -26,9 +27,10 @@ export function LeagueLobbyPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
-  const [newFriendName, setNewFriendName] = useState('');
-  const [newFriendTeam, setNewFriendTeam] = useState('');
+  const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
+  const [draftTeamName, setDraftTeamName] = useState('');
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -96,18 +98,6 @@ export function LeagueLobbyPage() {
     }
   }
 
-  async function handleDeleteLeague() {
-    if (!leagueId) return;
-    setBusy(true);
-    try {
-      await backend.deleteLeague(leagueId);
-      navigate('/leagues');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete league');
-      setBusy(false);
-    }
-  }
-
   async function handleLeaveLeague() {
     if (!leagueId) return;
     setBusy(true);
@@ -120,18 +110,16 @@ export function LeagueLobbyPage() {
     }
   }
 
-  async function handleAddDemoManager(e: FormEvent) {
+  async function handleRenameTeam(e: FormEvent, teamId: string) {
     e.preventDefault();
-    if (!leagueId || !backend.addDemoManagerToLeague) return;
+    if (!draftTeamName.trim()) return;
     setBusy(true);
-    setError(null);
     try {
-      await backend.addDemoManagerToLeague(leagueId, newFriendName, newFriendTeam);
-      setNewFriendName('');
-      setNewFriendTeam('');
+      await backend.renameMyTeam(teamId, draftTeamName.trim());
+      setEditingTeamId(null);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add friend');
+      setError(err instanceof Error ? err.message : 'Could not rename team');
     } finally {
       setBusy(false);
     }
@@ -192,21 +180,38 @@ export function LeagueLobbyPage() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-[#E7E5E0] bg-white px-4 py-2">
-          <div>
-            <div className="text-[10px] uppercase tracking-wider text-[#6B6860]">Invite code</div>
-            <div className="font-mono-num text-base font-semibold tracking-wider text-[#141413]">
-              {league.inviteCode}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isCommissioner && (
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-white px-3.5 py-2.5 text-xs font-medium text-[#141413] hover:border-stone-300 transition"
+            >
+              <Settings className="h-3.5 w-3.5 text-[#6B6860]" />
+              Settings
+            </button>
+          )}
+
+          <div className="flex items-center gap-2 rounded-xl border border-[#E7E5E0] bg-white px-4 py-2">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-[#6B6860]">Invite code</div>
+              <div className="font-mono-num text-base font-semibold tracking-wider text-[#141413]">
+                {league.inviteCode}
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => void handleCopyCode()}
+              className="ml-2 rounded-lg border border-[#E7E5E0] p-1.5 text-[#6B6860] hover:text-[#141413]"
+              title="Copy invite code"
+            >
+              {copied ? (
+                <Check className="h-4 w-4 text-emerald-600" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleCopyCode()}
-            className="ml-2 rounded-lg border border-[#E7E5E0] p-1.5 text-[#6B6860] hover:text-[#141413]"
-            title="Copy invite code"
-          >
-            {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
-          </button>
         </div>
       </div>
 
@@ -217,7 +222,7 @@ export function LeagueLobbyPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7 rounded-2xl border border-[#E7E5E0] bg-white p-6">
+        <div className="lg:col-span-8 rounded-2xl border border-[#E7E5E0] bg-white p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
               <h2 className="text-xs font-medium uppercase tracking-wider text-[#6B6860]">
@@ -245,62 +250,87 @@ export function LeagueLobbyPage() {
           <div className="divide-y divide-[#F0EEE9]">
             {teams.map((t) => {
               const isOnline = onlineUserIds.has(t.userId);
+              const isMine = t.userId === user?.id;
               return (
-                <div key={t.id} className="flex items-center justify-between py-3">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FAF9F6] border border-[#E7E5E0] font-mono-num text-xs font-semibold text-[#141413]">
+                <div key={t.id} className="flex items-center justify-between py-3 gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FAF9F6] border border-[#E7E5E0] font-mono-num text-xs font-semibold text-[#141413]">
                       {t.draftSlot}
                     </span>
-                    <div>
-                      <div className="flex items-center gap-2 text-sm font-medium text-[#141413]">
-                        <span>{t.teamName}</span>
-                        <span
-                          className={`h-2 w-2 rounded-full ${
-                            isOnline ? 'bg-emerald-500' : 'bg-stone-300'
-                          }`}
-                          title={isOnline ? 'Online in lobby' : 'Offline'}
-                        />
-                        {t.userId === user?.id && (
-                          <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-[#6B6860]">
-                            You
-                          </span>
-                        )}
-                      </div>
+                    <div className="min-w-0">
+                      {editingTeamId === t.id ? (
+                        <form
+                          onSubmit={(e) => void handleRenameTeam(e, t.id)}
+                          className="flex items-center gap-1.5"
+                        >
+                          <input
+                            type="text"
+                            required
+                            minLength={2}
+                            maxLength={60}
+                            value={draftTeamName}
+                            onChange={(e) => setDraftTeamName(e.target.value)}
+                            className="rounded-lg border border-[#141413] bg-white px-2.5 py-1 text-sm outline-none"
+                            autoFocus
+                          />
+                          <button
+                            type="submit"
+                            disabled={busy}
+                            className="rounded-lg bg-[#141413] p-1.5 text-white hover:bg-stone-800"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                        </form>
+                      ) : (
+                        <div className="flex items-center gap-2 text-sm font-medium text-[#141413]">
+                          <span className="truncate">{t.teamName}</span>
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full ${
+                              isOnline ? 'bg-emerald-500' : 'bg-stone-300'
+                            }`}
+                            title={isOnline ? 'Online in lobby' : 'Offline'}
+                          />
+                          {isMine && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDraftTeamName(t.teamName);
+                                setEditingTeamId(t.id);
+                              }}
+                              className="rounded p-1 text-[#6B6860] hover:bg-stone-100 hover:text-[#141413]"
+                              title="Rename your team"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      )}
                       <div className="text-xs text-[#6B6860]">
                         {t.managerName} · {isOnline ? 'Online' : 'Offline'}
                       </div>
                     </div>
                   </div>
-                  <span className="font-mono-num text-xs text-[#6B6860]">Pick #{t.draftSlot}</span>
+                  <span className="font-mono-num text-xs text-[#6B6860] shrink-0">
+                    Pick #{t.draftSlot}
+                  </span>
                 </div>
               );
             })}
           </div>
         </div>
 
-        <div className="lg:col-span-5 space-y-4">
+        <div className="lg:col-span-4 space-y-4">
           <div className="rounded-2xl border border-[#E7E5E0] bg-white p-5 space-y-3">
             {isCommissioner ? (
-              <>
-                <button
-                  type="button"
-                  disabled={busy || teams.length < 2}
-                  onClick={() => void handleStartDraft()}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#141413] px-4 py-3 text-sm font-medium text-white hover:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-300 transition"
-                >
-                  <Play className="h-4 w-4" />
-                  {teams.length < 2 ? 'Need at least 2 teams' : 'Start snake draft'}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleDeleteLeague()}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 transition"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete league
-                </button>
-              </>
+              <button
+                type="button"
+                disabled={busy || teams.length < 2}
+                onClick={() => void handleStartDraft()}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#141413] px-4 py-3 text-sm font-medium text-white hover:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-300 transition"
+              >
+                <Play className="h-4 w-4" />
+                {teams.length < 2 ? 'Need at least 2 teams' : 'Start snake draft'}
+              </button>
             ) : (
               <>
                 <p className="text-xs text-[#6B6860]">
@@ -317,43 +347,17 @@ export function LeagueLobbyPage() {
               </>
             )}
           </div>
-
-          {backendMode === 'demo' && isCommissioner && (
-            <form
-              onSubmit={handleAddDemoManager}
-              className="rounded-2xl border border-[#E7E5E0] bg-white p-5 space-y-3"
-            >
-              <div className="flex items-center gap-1.5 text-xs font-medium text-[#6B6860]">
-                <UserPlus className="h-3.5 w-3.5" />
-                Add local test manager
-              </div>
-              <input
-                type="text"
-                required
-                value={newFriendName}
-                onChange={(e) => setNewFriendName(e.target.value)}
-                placeholder="Manager name"
-                className="w-full rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 text-sm outline-none focus:border-[#141413] focus:bg-white"
-              />
-              <input
-                type="text"
-                required
-                value={newFriendTeam}
-                onChange={(e) => setNewFriendTeam(e.target.value)}
-                placeholder="Team name"
-                className="w-full rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 text-sm outline-none focus:border-[#141413] focus:bg-white"
-              />
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full rounded-xl border border-[#141413] py-2 text-xs font-medium text-[#141413] hover:bg-stone-50"
-              >
-                Add to lobby
-              </button>
-            </form>
-          )}
         </div>
       </div>
+
+      {showSettings && (
+        <LeagueSettingsModal
+          league={league}
+          onClose={() => setShowSettings(false)}
+          onSaved={refresh}
+          onDeleted={() => navigate('/leagues')}
+        />
+      )}
     </div>
   );
 }

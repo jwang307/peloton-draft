@@ -6,6 +6,7 @@ import type {
   OnlineMember,
   Rider,
   RiderInjuryStatus,
+  UpdateLeagueSettingsInput,
   UserProfile,
 } from '../../types/domain';
 
@@ -31,6 +32,7 @@ export interface PelotonBackend {
   createLeague(input: CreateLeagueInput): Promise<League>;
   joinLeagueByCode(inviteCode: string, teamName: string): Promise<League>;
   joinPublicLeague(leagueId: string, teamName: string): Promise<League>;
+  updateLeagueSettings(leagueId: string, input: UpdateLeagueSettingsInput): Promise<League>;
   deleteLeague(leagueId: string): Promise<void>;
   leaveLeague(leagueId: string): Promise<void>;
   renameMyTeam(teamId: string, newName: string): Promise<void>;

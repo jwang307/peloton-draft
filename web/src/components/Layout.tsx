@@ -52,8 +52,11 @@ export function Layout() {
 
           <div className="flex items-center gap-3">
             {backendMode === 'demo' && (
-              <span className="hidden sm:inline-block rounded-full border border-[#E7E5E0] bg-[#FAF9F6] px-2.5 py-0.5 text-[11px] font-medium text-[#6B6860]">
-                Demo
+              <span
+                className="hidden sm:inline-block rounded-full border border-[#E7E5E0] bg-[#FAF9F6] px-2.5 py-0.5 text-[11px] font-medium text-[#6B6860]"
+                title="Running in browser local storage because Supabase keys are not connected yet"
+              >
+                Local only
               </span>
             )}
 

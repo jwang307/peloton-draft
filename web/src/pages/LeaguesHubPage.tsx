@@ -14,6 +14,7 @@ import {
 import { backend } from '../lib/api';
 import { useApp } from '../contexts/AppContext';
 import { formatPoints } from '../lib/riderUtils';
+import { Select } from '../components/Select';
 import type { LeagueSnapshot, LeagueVisibility } from '../types/domain';
 
 const TIMER_OPTIONS = [
@@ -517,17 +518,12 @@ export function LeaguesHubPage() {
 
               <div>
                 <label className="block text-xs font-medium text-[#141413] mb-1">Draft clock</label>
-                <select
+                <Select
                   value={timerChoice}
-                  onChange={(e) => setTimerChoice(e.target.value)}
-                  className="w-full rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm outline-none focus:border-[#141413] focus:bg-white"
-                >
-                  {TIMER_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setTimerChoice}
+                  options={TIMER_OPTIONS}
+                  ariaLabel="Draft clock"
+                />
               </div>
 
               <button

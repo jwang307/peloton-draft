@@ -545,12 +545,25 @@ def compute_uci_breakdown_and_type(
     stage_race_pts: float,
     wiki_rider_type: str | None,
     results: list[dict[str, Any]],
+    weight_kg: float | None = None,
 ) -> tuple[str, dict[str, int]]:
-    """Build 100% verifiable official UCI points breakdown (no guessed Sprint/Climb numbers)."""
+    """Build 100% verifiable official UCI points breakdown + principled rider type.
+
+    Rider type priority (principled from official 2026 UCI points + role):
+      1. GC: Major Grand Tour / WT Stage Race GC scorer (e.g., Pogacar, Evenepoel,
+         Vingegaard, Del Toro, Almeida, Ayuso, Gall, Onley, Roglic, Lipowitz).
+      2. Sprinter: Confirmed sprinter (without Grand Tour GC contender totals).
+      3. Time Trialist: Confirmed TT specialist / high Championships & ITT UCI share.
+      4. Classics: Official UCI One-Day Ranking (#237) clearly exceeds Stage Race (#236).
+      5. Climber: Confirmed climber or lightweight stage-race climber.
+      6. All-Rounder: Balanced UCI points across stage & one-day races (or low-point domestiques).
+    """
     stage_official = int(round(stage_race_pts))
     oneday_official = int(round(one_day_pts))
 
     grand_tours = 0
+    grand_tour_gc_pts = 0
+    wt_stage_gc_pts = 0
     wt_one_day = 0
     championships_tt = 0
     pro_and_other = 0
@@ -560,29 +573,53 @@ def compute_uci_breakdown_and_type(
             continue
         pts = int(r["uciPoints"])
         cls = r["raceClass"].upper()
-        name_low = (r["raceName"] + " " + r["stageLabel"]).lower()
+        stage_low = r["stageLabel"].lower()
+        name_low = (r["raceName"] + " " + stage_low).lower()
+        is_gc_result = "final" in stage_low or stage_low == "gc"
+
         if any(gt in name_low for gt in ("tour de france", "giro d'italia", "vuelta ciclista a españa", "vuelta a españa")):
             grand_tours += pts
+            if is_gc_result:
+                grand_tour_gc_pts += pts
         elif cls in ("CM", "CC", "CN", "WC", "JO") or "championship" in name_low or "time trial" in name_low or "itt" in name_low:
             championships_tt += pts
         elif cls == "1.UWT":
             wt_one_day += pts
-        elif cls != "2.UWT":
+        elif cls == "2.UWT":
+            if is_gc_result:
+                wt_stage_gc_pts += pts
+        else:
             pro_and_other += pts
 
-    # Determine rider type: prefer curated Wikipedia infobox rider_type, fallback to official UCI split
-    if wiki_rider_type:
+    total = stage_official + oneday_official
+    stage_share = (stage_official / total) if total > 0 else 0.5
+    oneday_share = (oneday_official / total) if total > 0 else 0.5
+
+    # Principled classification grounded in official 2026 UCI points
+    if (
+        grand_tour_gc_pts >= 350
+        or (grand_tour_gc_pts + wt_stage_gc_pts >= 600 and stage_official >= 1200)
+        or (stage_official >= 2200 and stage_share >= 0.55 and wiki_rider_type != "Sprinter")
+    ):
+        rider_type = "GC"
+    elif total >= 1500 and oneday_share >= 0.58 and wt_one_day >= 1200:
+        rider_type = "Classics"
+    elif wiki_rider_type == "Sprinter":
+        rider_type = "Sprinter"
+    elif wiki_rider_type == "Time Trialist" or (total >= 300 and championships_tt >= total * 0.35):
+        rider_type = "Time Trialist"
+    elif total >= 250 and oneday_share >= 0.58:
+        rider_type = "Puncheur" if wiki_rider_type == "Puncheur" else "Classics"
+    elif wiki_rider_type == "Climber" or (
+        total >= 250 and stage_share >= 0.65 and weight_kg is not None and weight_kg <= 64.0
+    ):
+        rider_type = "Climber"
+    elif total >= 250 and stage_share >= 0.68:
+        rider_type = "GC"
+    elif wiki_rider_type in ("Classics", "Puncheur"):
         rider_type = wiki_rider_type
     else:
-        total = one_day_pts + stage_race_pts
-        if total < 40:
-            rider_type = "All-Rounder"
-        elif stage_race_pts >= total * 0.65:
-            rider_type = "GC"
-        elif one_day_pts >= total * 0.65:
-            rider_type = "Classics"
-        else:
-            rider_type = "All-Rounder"
+        rider_type = "All-Rounder"
 
     return rider_type, {
         "stageRaces": stage_official,
@@ -723,7 +760,7 @@ def build_verified_worldtour_catalog(
         one_day_pts = oneday_by_uci.get(uci_id, 0.0)
         stage_race_pts = stage_by_uci.get(uci_id, 0.0)
         rider_type, uci_breakdown = compute_uci_breakdown_and_type(
-            one_day_pts, stage_race_pts, wiki.get("riderType"), rider_results
+            one_day_pts, stage_race_pts, wiki.get("riderType"), rider_results, weight_kg
         )
 
         # Direct official UCI DataRide verification link for this rider

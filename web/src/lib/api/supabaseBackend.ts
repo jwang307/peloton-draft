@@ -13,6 +13,7 @@ import {
   type OnlineMember,
   type Rider,
   type RiderInjuryStatus,
+  type UpdateLeagueSettingsInput,
   type UserProfile,
 } from '../../types/domain';
 import { loadStaticRiderCatalog } from './catalog';
@@ -384,6 +385,23 @@ export class SupabaseBackend implements PelotonBackend {
       p_team_name: teamName,
     });
     if (error || !data) throw new Error(error?.message ?? 'Unable to join public league');
+    return mapLeagueRow(data as Record<string, unknown>);
+  }
+
+  async updateLeagueSettings(
+    leagueId: string,
+    input: UpdateLeagueSettingsInput,
+  ): Promise<League> {
+    const { data, error } = await this.client.rpc('update_league_settings', {
+      p_league_id: leagueId,
+      p_name: input.name ?? null,
+      p_visibility: input.visibility ?? null,
+      p_pick_timer_seconds:
+        input.pickTimerSeconds === undefined ? null : input.pickTimerSeconds,
+      p_clear_pick_timer: input.pickTimerSeconds === null,
+      p_roster_size: input.rosterSize ?? null,
+    });
+    if (error || !data) throw new Error(error?.message ?? 'Unable to update league settings');
     return mapLeagueRow(data as Record<string, unknown>);
   }
 

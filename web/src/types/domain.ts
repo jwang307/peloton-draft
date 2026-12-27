@@ -171,6 +171,13 @@ export interface LeagueSnapshot {
   readonly myQueueRiderIds: number[];
 }
 
+export interface UpdateLeagueSettingsInput {
+  readonly name?: string;
+  readonly visibility?: LeagueVisibility;
+  readonly pickTimerSeconds?: number | null;
+  readonly rosterSize?: number;
+}
+
 export interface CreateLeagueInput {
   readonly name: string;
   readonly teamName: string;

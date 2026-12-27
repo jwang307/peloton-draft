@@ -7,6 +7,7 @@ import type {
   OnlineMember,
   Rider,
   RiderInjuryStatus,
+  UpdateLeagueSettingsInput,
   UserProfile,
 } from '../../types/domain';
 import { getSnakeTurn } from '../snakeDraft';
@@ -458,6 +459,40 @@ export class LocalDemoBackend implements PelotonBackend {
       throw new Error('This league is private and requires an invite code.');
     }
     return this.joinLeagueByCode(league.inviteCode, teamName);
+  }
+
+  async updateLeagueSettings(
+    leagueId: string,
+    input: UpdateLeagueSettingsInput,
+  ): Promise<League> {
+    const state = this.readState();
+    const user = this.requireUser(state);
+    const idx = state.leagues.findIndex((l) => l.id === leagueId);
+    if (idx === -1) throw new Error('League not found.');
+    const prev = state.leagues[idx]!;
+    if (prev.commissionerId !== user.id) {
+      throw new Error('Only the commissioner can change league settings.');
+    }
+    if (input.rosterSize !== undefined && input.rosterSize !== prev.rosterSize) {
+      if (prev.status !== 'lobby') {
+        throw new Error('Roster size can only be changed before the draft starts.');
+      }
+    }
+
+    const updated: League = {
+      ...prev,
+      name: input.name && input.name.trim() ? input.name.trim() : prev.name,
+      visibility: input.visibility ?? prev.visibility,
+      pickTimerSeconds:
+        input.pickTimerSeconds === undefined ? prev.pickTimerSeconds : input.pickTimerSeconds,
+      rosterSize:
+        input.rosterSize !== undefined
+          ? Math.min(30, Math.max(5, input.rosterSize))
+          : prev.rosterSize,
+    };
+    state.leagues[idx] = updated;
+    this.writeState(state, leagueId);
+    return updated;
   }
 
   async deleteLeague(leagueId: string): Promise<void> {

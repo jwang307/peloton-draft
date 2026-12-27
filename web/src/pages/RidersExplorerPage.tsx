@@ -9,6 +9,7 @@ import {
   getTeamColor,
 } from '../lib/riderUtils';
 import { RiderAvatar } from '../components/RiderAvatar';
+import { Select } from '../components/Select';
 import { RIDER_TYPES, type RiderType } from '../types/domain';
 
 export function RidersExplorerPage() {
@@ -79,39 +80,40 @@ export function RidersExplorerPage() {
             className="w-full rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] py-2 pl-9 pr-3 text-sm outline-none focus:border-[#141413] focus:bg-white"
           />
         </div>
-        <select
+        <Select
+          className="sm:col-span-3"
           value={teamFilter}
-          onChange={(e) => setTeamFilter(e.target.value)}
-          className="sm:col-span-3 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 text-sm outline-none focus:border-[#141413] focus:bg-white"
-        >
-          <option value="ALL">All WorldTeams</option>
-          {teamsList.map(([code, name]) => (
-            <option key={code} value={code}>
-              {code} · {name}
-            </option>
-          ))}
-        </select>
-        <select
+          onChange={setTeamFilter}
+          options={[
+            { value: 'ALL', label: 'All WorldTeams' },
+            ...teamsList.map(([code, name]) => ({
+              value: code,
+              label: `${code} · ${name}`,
+            })),
+          ]}
+          ariaLabel="Filter by WorldTeam"
+        />
+        <Select
+          className="sm:col-span-2"
           value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value as RiderType | 'ALL')}
-          className="sm:col-span-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 text-sm outline-none focus:border-[#141413] focus:bg-white"
-        >
-          <option value="ALL">All types</option>
-          {RIDER_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-        <select
+          onChange={(v) => setTypeFilter(v as RiderType | 'ALL')}
+          options={[
+            { value: 'ALL', label: 'All types' },
+            ...RIDER_TYPES.map((t) => ({ value: t, label: t })),
+          ]}
+          ariaLabel="Filter by rider type"
+        />
+        <Select
+          className="sm:col-span-2"
           value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as 'curr' | 'prev' | 'age')}
-          className="sm:col-span-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 text-sm outline-none focus:border-[#141413] focus:bg-white"
-        >
-          <option value="prev">2026 UCI pts</option>
-          <option value="curr">2027 UCI pts</option>
-          <option value="age">Youngest</option>
-        </select>
+          onChange={(v) => setSortBy(v as 'curr' | 'prev' | 'age')}
+          options={[
+            { value: 'prev', label: '2026 UCI pts' },
+            { value: 'curr', label: '2027 UCI pts' },
+            { value: 'age', label: 'Youngest' },
+          ]}
+          ariaLabel="Sort riders"
+        />
       </div>
 
       {/* Table */}

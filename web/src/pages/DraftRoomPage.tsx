@@ -6,10 +6,10 @@ import {
   Bookmark,
   BookmarkCheck,
   Clock,
-  FastForward,
   Grid3X3,
   List,
   Search,
+  Settings,
   Undo2,
   X,
 } from 'lucide-react';
@@ -28,6 +28,8 @@ import {
   getUpcomingSnakeTurns,
 } from '../lib/snakeDraft';
 import { RiderAvatar } from '../components/RiderAvatar';
+import { Select } from '../components/Select';
+import { LeagueSettingsModal } from '../components/LeagueSettingsModal';
 import {
   RIDER_TYPES,
   type LeagueSnapshot,
@@ -40,11 +42,12 @@ type SortKey = 'prevPoints' | 'currPoints' | 'ageAsc' | 'name';
 
 export function DraftRoomPage() {
   const { leagueId } = useParams<{ leagueId: string }>();
-  const { user, riders, ridersById, backendMode, openRiderDrawer } = useApp();
+  const { user, riders, ridersById, openRiderDrawer } = useApp();
   const navigate = useNavigate();
 
   const [snapshot, setSnapshot] = useState<LeagueSnapshot | null>(null);
   const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
+  const [showSettings, setShowSettings] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -237,20 +240,6 @@ export function DraftRoomPage() {
     await refresh();
   }
 
-  async function handleSimDemoPick() {
-    if (!leagueId || !backend.autoDraftNextPickDemo || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await backend.autoDraftNextPickDemo(leagueId);
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Auto-pick failed');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   if (loading) {
     return <div className="h-96 animate-pulse rounded-2xl border border-[#E7E5E0] bg-white" />;
   }
@@ -294,16 +283,14 @@ export function DraftRoomPage() {
               Go to 2027 Standings →
             </button>
           )}
-          {backendMode === 'demo' && !isDraftComplete && isCommissioner && (
+          {isCommissioner && (
             <button
               type="button"
-              disabled={busy}
-              onClick={() => void handleSimDemoPick()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100 transition"
-              title="Simulate the current manager picking the top available rider"
+              onClick={() => setShowSettings(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-white px-3 py-2 text-xs font-medium text-[#6B6860] hover:text-[#141413] transition"
             >
-              <FastForward className="h-3.5 w-3.5" />
-              Sim Next Pick
+              <Settings className="h-3.5 w-3.5" />
+              Settings
             </button>
           )}
           {isCommissioner && picks.length > 0 && (
@@ -522,40 +509,45 @@ export function DraftRoomPage() {
                     className="w-full rounded-xl border border-[#E7E5E0] bg-white py-2 pl-9 pr-3 text-xs outline-none focus:border-[#141413]"
                   />
                 </div>
-                <select
+                <Select
+                  size="sm"
+                  className="sm:col-span-3"
                   value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value as RiderType | 'ALL')}
-                  className="sm:col-span-3 rounded-xl border border-[#E7E5E0] bg-white px-3 py-2 text-xs outline-none focus:border-[#141413]"
-                >
-                  <option value="ALL">All Rider Types</option>
-                  {RIDER_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-                <select
+                  onChange={(v) => setTypeFilter(v as RiderType | 'ALL')}
+                  options={[
+                    { value: 'ALL', label: 'All types' },
+                    ...RIDER_TYPES.map((t) => ({ value: t, label: t })),
+                  ]}
+                  ariaLabel="Filter by rider type"
+                />
+                <Select
+                  size="sm"
+                  className="sm:col-span-2"
                   value={teamFilter}
-                  onChange={(e) => setTeamFilter(e.target.value)}
-                  className="sm:col-span-2 rounded-xl border border-[#E7E5E0] bg-white px-2.5 py-2 text-xs outline-none focus:border-[#141413]"
-                >
-                  <option value="ALL">All 18 WT</option>
-                  {uniqueTeams.map(([code]) => (
-                    <option key={code} value={code}>
-                      {code}
-                    </option>
-                  ))}
-                </select>
-                <select
+                  onChange={setTeamFilter}
+                  options={[
+                    { value: 'ALL', label: 'All 18 WT' },
+                    ...uniqueTeams.map(([code, name]) => ({
+                      value: code,
+                      label: code,
+                      sublabel: name,
+                    })),
+                  ]}
+                  ariaLabel="Filter by WorldTeam"
+                />
+                <Select
+                  size="sm"
+                  className="sm:col-span-2"
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortKey)}
-                  className="sm:col-span-2 rounded-xl border border-[#E7E5E0] bg-white px-2.5 py-2 text-xs outline-none focus:border-[#141413]"
-                >
-                  <option value="prevPoints">2026 UCI</option>
-                  <option value="currPoints">2027 UCI</option>
-                  <option value="ageAsc">Youngest</option>
-                  <option value="name">Name A–Z</option>
-                </select>
+                  onChange={(v) => setSortBy(v as SortKey)}
+                  options={[
+                    { value: 'prevPoints', label: '2026 UCI' },
+                    { value: 'currPoints', label: '2027 UCI' },
+                    { value: 'ageAsc', label: 'Youngest' },
+                    { value: 'name', label: 'Name A–Z' },
+                  ]}
+                  ariaLabel="Sort riders"
+                />
               </div>
 
               {/* Riders Table */}
@@ -945,6 +937,15 @@ export function DraftRoomPage() {
           </div>
         </div>
       </div>
+
+      {showSettings && (
+        <LeagueSettingsModal
+          league={league}
+          onClose={() => setShowSettings(false)}
+          onSaved={refresh}
+          onDeleted={() => navigate('/leagues')}
+        />
+      )}
     </div>
   );
 }

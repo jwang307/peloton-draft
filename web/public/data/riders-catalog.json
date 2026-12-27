@@ -44,7 +44,7 @@
       "weightKg": 66.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/2022_Tour_of_Slovenia_%28Stage_3%2C_Tadej_Poga%C4%8Dar_celebrating_victory_on_Celje_Castle_v2%29.jpg/250px-2022_Tour_of_Slovenia_%28Stage_3%2C_Tadej_Poga%C4%8Dar_celebrating_victory_on_Celje_Castle_v2%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -932,7 +932,7 @@
       "weightKg": 64.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Isaac_del_Toro_on_the_podium_at_the_presentation_ceremony_for_Stage_5_of_the_2026_Tour_de_France.jpg/250px-Isaac_del_Toro_on_the_podium_at_the_presentation_ceremony_for_Stage_5_of_the_2026_Tour_de_France.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -1371,7 +1371,7 @@
       "weightKg": 64.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Paul_Seixas_-_podium_medaille_bronze_-_2025_European_road_championship.jpg/250px-Paul_Seixas_-_podium_medaille_bronze_-_2025_European_road_championship.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -1740,7 +1740,7 @@
       "weightKg": 58.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/David_Gaudu%2C_Tadej_Poga%C4%8Dar%2C_Jonas_Vingegaard%2C_2023_Paris-Nice_%2852929456925%29_%28cropped2%29.jpg/250px-David_Gaudu%2C_Tadej_Poga%C4%8Dar%2C_Jonas_Vingegaard%2C_2023_Paris-Nice_%2852929456925%29_%28cropped2%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -2049,7 +2049,7 @@
       "weightKg": 78.0,
       "heightCm": 190,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/WVA_Paris-Roubaix_2022.jpg/250px-WVA_Paris-Roubaix_2022.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Sprinter",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -2697,7 +2697,7 @@
       "weightKg": 66.0,
       "heightCm": 178,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Felix_Gall_2025.jpg/250px-Felix_Gall_2025.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -2996,7 +2996,7 @@
       "weightKg": 75.0,
       "heightCm": 184,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/MSR2026-06_MVDP.jpg/250px-MSR2026-06_MVDP.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Puncheur",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -3283,7 +3283,7 @@
       "weightKg": 62.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Strade_Bianche-4_%2851964440683%29.jpg/250px-Strade_Bianche-4_%2851964440683%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -3700,7 +3700,7 @@
       "weightKg": 61.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/TdB_2014_-_Enric_Mas.jpg/250px-TdB_2014_-_Enric_Mas.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -4398,7 +4398,7 @@
       "weightKg": 58.0,
       "heightCm": 176,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/CICCONE_Giulio.jpg/250px-CICCONE_Giulio.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -4474,7 +4474,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "Classics",
+      "riderType": "Time Trialist",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -4743,7 +4743,7 @@
       "weightKg": null,
       "heightCm": 176,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Tobias_Halland_Johannessen_-_2023_UCI_Road_World_Championships_%28Men%27s_road_race%29.jpg/250px-Tobias_Halland_Johannessen_-_2023_UCI_Road_World_Championships_%28Men%27s_road_race%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -5529,7 +5529,7 @@
       "weightKg": 65.0,
       "heightCm": 180,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Mattias_Skjelmose_at_the_rider_presentation_of_Itzulia_Basque_Country_stage_3.jpg/250px-Mattias_Skjelmose_at_the_rider_presentation_of_Itzulia_Basque_Country_stage_3.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -6197,7 +6197,7 @@
       "weightKg": 65.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Primo%C5%BE_Rogli%C4%8D_%28Team_Jumbo-Visma%2C_2019%29.jpg/250px-Primo%C5%BE_Rogli%C4%8D_%28Team_Jumbo-Visma%2C_2019%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -6496,7 +6496,7 @@
       "weightKg": 69.0,
       "heightCm": 181,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Tobias_Lund_Andresen_%282024-08-18%29.jpeg/250px-Tobias_Lund_Andresen_%282024-08-18%29.jpeg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Sprinter",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -8120,7 +8120,7 @@
       "weightKg": 68.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Florian_Lipowitz_-_Tour_de_France_2025_final_podium.jpg/250px-Florian_Lipowitz_-_Tour_de_France_2025_final_podium.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -9067,7 +9067,7 @@
       "weightKg": null,
       "heightCm": 191,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Christophe_Laporte_Paris-Roubaix_2022.jpg/250px-Christophe_Laporte_Paris-Roubaix_2022.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Sprinter",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -9575,7 +9575,7 @@
       "weightKg": 65.0,
       "heightCm": 183,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Vuelta_a_Espa%C3%B1a_2023_Contrarreloj_Valladolid-87.jpg/250px-Vuelta_a_Espa%C3%B1a_2023_Contrarreloj_Valladolid-87.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -11100,7 +11100,7 @@
       "weightKg": 60.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Jai_Hindley_in_Marie_Blanque.jpg/250px-Jai_Hindley_in_Marie_Blanque.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -11329,7 +11329,7 @@
       "weightKg": 68.0,
       "heightCm": 190,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/2020_Fleche_Wallonne_ThymenArensman.jpg/250px-2020_Fleche_Wallonne_ThymenArensman.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -11827,7 +11827,7 @@
       "weightKg": 60.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Pello_Bilbao_L%C3%B3pez_de_Armentia_%28cropped%29.jpg/250px-Pello_Bilbao_L%C3%B3pez_de_Armentia_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -12574,7 +12574,7 @@
       "weightKg": 61.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Vuelta_a_Espa%C3%B1a_2023_Contrarreloj_Valladolid-117.jpg/250px-Vuelta_a_Espa%C3%B1a_2023_Contrarreloj_Valladolid-117.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -12783,7 +12783,7 @@
       "weightKg": 62.0,
       "heightCm": 174,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Giro_2025_-_Afonso_Eul%C3%A1lio.jpg/250px-Giro_2025_-_Afonso_Eul%C3%A1lio.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -13142,7 +13142,7 @@
       "weightKg": null,
       "heightCm": 173,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/2024_ToB_stage_6_-_034_Oscar_Onley.JPG/250px-2024_ToB_stage_6_-_034_Oscar_Onley.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -13401,7 +13401,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "Classics",
+      "riderType": "Time Trialist",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -15921,7 +15921,7 @@
       "weightKg": 72.0,
       "heightCm": 186,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/2025_LBL_Presentation_-_Andreas_Leknessund.jpg/250px-2025_LBL_Presentation_-_Andreas_Leknessund.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -16439,7 +16439,7 @@
       "weightKg": 78.0,
       "heightCm": 189,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/UCI_Track_World_Championships_2018_129.jpg/250px-UCI_Track_World_Championships_2018_129.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -16688,7 +16688,7 @@
       "weightKg": 67.0,
       "heightCm": 183,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Alex_Baudin_on_the_podium_at_the_presentation_ceremony_for_Stage_5_of_the_2026_Tour_de_France.jpg/250px-Alex_Baudin_on_the_podium_at_the_presentation_ceremony_for_Stage_5_of_the_2026_Tour_de_France.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -18292,7 +18292,7 @@
       "weightKg": null,
       "heightCm": 174,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Jhonatan_Narv%C3%A1ez_-_2023_UCI_Road_World_Championships_%28Men%27s_road_race%29.jpg/250px-Jhonatan_Narv%C3%A1ez_-_2023_UCI_Road_World_Championships_%28Men%27s_road_race%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Puncheur",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -20284,7 +20284,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -20772,7 +20772,7 @@
       "weightKg": 73.0,
       "heightCm": 189,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Tour_de_Romandie_2022_Villars_7053_%28cropped%29.jpg/250px-Tour_de_Romandie_2022_Villars_7053_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Puncheur",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -23043,7 +23043,7 @@
       "weightKg": 66.0,
       "heightCm": 179,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/2022-07-27_0511_Ramses_Debruyne_%28Tour_Alsace%29.jpg/250px-2022-07-27_0511_Ramses_Debruyne_%28Tour_Alsace%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -26467,7 +26467,7 @@
       "weightKg": 71.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Tim_Wellens_%282023%29.jpg/250px-Tim_Wellens_%282023%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Puncheur",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -26666,7 +26666,7 @@
       "weightKg": 59.0,
       "heightCm": 177,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/J%C3%B8rgen_Nordhagen_-_2023_UCI_Road_World_Championships_%28Men%27s_junior_time_trial%29.jpg/250px-J%C3%B8rgen_Nordhagen_-_2023_UCI_Road_World_Championships_%28Men%27s_junior_time_trial%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "Climber",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -28120,7 +28120,7 @@
       "weightKg": 80.0,
       "heightCm": 193,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Yevgeniy_Fedorov_%282023%29.jpg/250px-Yevgeniy_Fedorov_%282023%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Classics",
+      "riderType": "Time Trialist",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -28986,7 +28986,7 @@
       "weightKg": 60.0,
       "heightCm": 176,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Henok_Mulubrhan%2C_Giro_d%27Italia_2023.jpg/250px-Henok_Mulubrhan%2C_Giro_d%27Italia_2023.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Puncheur",
+      "riderType": "Climber",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -29902,7 +29902,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/2024_UCI_Road_World_Championships_Zurich_Men_U23_ITT_73.jpg/250px-2024_UCI_Road_World_Championships_Zurich_Men_U23_ITT_73.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Puncheur",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -30837,7 +30837,7 @@
       "weightKg": 61.0,
       "heightCm": 173,
       "photoUrl": null,
-      "riderType": "Climber",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -30951,7 +30951,7 @@
       "weightKg": 70.0,
       "heightCm": 181,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Georg_Zimmermann_sur_le_Tour_de_l%27Avenir_2019.jpg/250px-Georg_Zimmermann_sur_le_Tour_de_l%27Avenir_2019.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -30989,7 +30989,7 @@
       "weightKg": 74.0,
       "heightCm": 186,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Alexander_Kamp%2C_Tour_of_Norway_2018_-_podium_%28cropped%29.jpg/250px-Alexander_Kamp%2C_Tour_of_Norway_2018_-_podium_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -31065,7 +31065,7 @@
       "weightKg": 66.0,
       "heightCm": 179,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/CDF2025-Vend%C3%A9e_039_Axel_Laurance.jpg/250px-CDF2025-Vend%C3%A9e_039_Axel_Laurance.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Puncheur",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -31103,7 +31103,7 @@
       "weightKg": null,
       "heightCm": 184,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/2024_Tour_of_Japan_P5261496.jpg/250px-2024_Tour_of_Japan_P5261496.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -31711,7 +31711,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/GI220026_vansevenant_%2852123252048%29.jpg/250px-GI220026_vansevenant_%2852123252048%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Climber",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -32129,7 +32129,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Rund_um_K%C3%B6ln_2023_109.jpg/250px-Rund_um_K%C3%B6ln_2023_109.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -32205,7 +32205,7 @@
       "weightKg": 54.0,
       "heightCm": 166,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/3_Etapa-Vuelta_a_Colombia_2018-Ciclista_Sergio_Higuita_Ganador_Etapa_Podio_2_%28cropped%29.jpg/250px-3_Etapa-Vuelta_a_Colombia_2018-Ciclista_Sergio_Higuita_Ganador_Etapa_Podio_2_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "Climber",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -32851,7 +32851,7 @@
       "weightKg": 62.0,
       "heightCm": 174,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/2024_UCI_Road_World_Championships_Zurich_Men_U23_ITT_93.jpg/250px-2024_UCI_Road_World_Championships_Zurich_Men_U23_ITT_93.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "Climber",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -32889,7 +32889,7 @@
       "weightKg": 84.0,
       "heightCm": 187,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Rasmus_Tiller_%282023%29.jpg/250px-Rasmus_Tiller_%282023%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -33003,7 +33003,7 @@
       "weightKg": 67.0,
       "heightCm": 190,
       "photoUrl": null,
-      "riderType": "Puncheur",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -34105,7 +34105,7 @@
       "weightKg": 70.0,
       "heightCm": 180,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Toms_Skuji%C5%86%C5%A1_2015.jpg/250px-Toms_Skuji%C5%86%C5%A1_2015.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -34143,7 +34143,7 @@
       "weightKg": 68.0,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/15512168LakePlacidWCSteve100525.jpg/250px-15512168LakePlacidWCSteve100525.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -34295,7 +34295,7 @@
       "weightKg": 70.0,
       "heightCm": 183,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Deutschland_Tour_2018_Bonn_090.jpg/250px-Deutschland_Tour_2018_Bonn_090.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -35017,7 +35017,7 @@
       "weightKg": 64.0,
       "heightCm": 176,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Thibau_Nys_-_2023_UCI_Road_World_Championships_%28Men%27s_under-23_road_race%29.jpg/250px-Thibau_Nys_-_2023_UCI_Road_World_Championships_%28Men%27s_under-23_road_race%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "Puncheur",
+      "riderType": "Climber",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -35131,7 +35131,7 @@
       "weightKg": 70.0,
       "heightCm": 175,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/2022_05_19_Giro_d%27Italia-28_%2852084199146%29_%28Vincenzo_Albanese%29.jpg/250px-2022_05_19_Giro_d%27Italia-28_%2852084199146%29_%28Vincenzo_Albanese%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "GC",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -35321,7 +35321,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "All-Rounder",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -35359,7 +35359,7 @@
       "weightKg": 54.0,
       "heightCm": 170,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/2024_UCI_Road_World_Championships_Zurich_Men_U23_Road_Race_04_%28William_Junior_Lecerf%29.jpg/250px-2024_UCI_Road_World_Championships_Zurich_Men_U23_Road_Race_04_%28William_Junior_Lecerf%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "Climber",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -35473,7 +35473,7 @@
       "weightKg": 68.0,
       "heightCm": 182,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Fourmies_-_Grand_Prix_de_Fourmies%2C_7_septembre_2014_%28A10%29.JPG/250px-Fourmies_-_Grand_Prix_de_Fourmies%2C_7_septembre_2014_%28A10%29.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -35549,7 +35549,7 @@
       "weightKg": 84.0,
       "heightCm": 183,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/2024_UEC_Track_Elite_European_Championships_022.jpg/250px-2024_UEC_Track_Elite_European_Championships_022.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -35739,7 +35739,7 @@
       "weightKg": 73.0,
       "heightCm": 180,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/2024_ToB_stage_6_-_winner_Matevz_Govekar.JPG/250px-2024_ToB_stage_6_-_winner_Matevz_Govekar.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "All-Rounder",
+      "riderType": "Classics",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -36081,7 +36081,7 @@
       "weightKg": 69.0,
       "heightCm": 180,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/2024_UEC_Track_Elite_European_Championships_067.jpg/250px-2024_UEC_Track_Elite_European_Championships_067.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -36309,7 +36309,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -36347,7 +36347,7 @@
       "weightKg": 70.0,
       "heightCm": 180,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Lorenzo_Milesi_%282026%29.jpg/250px-Lorenzo_Milesi_%282026%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -36385,7 +36385,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -36423,7 +36423,7 @@
       "weightKg": null,
       "heightCm": 176,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -36461,7 +36461,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -37069,7 +37069,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -37145,7 +37145,7 @@
       "weightKg": 62.0,
       "heightCm": 180,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Alan_Hatherly_2024_MSA_World_Cup.jpg/250px-Alan_Hatherly_2024_MSA_World_Cup.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -37791,7 +37791,7 @@
       "weightKg": 55.0,
       "heightCm": 174,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/2022-07-27_0237_Finlay_Pickering_%28Tour_Alsace%29.jpg/250px-2022-07-27_0237_Finlay_Pickering_%28Tour_Alsace%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -37905,7 +37905,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -38133,7 +38133,7 @@
       "weightKg": 63.0,
       "heightCm": 183,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Rund_um_K%C3%B6ln_2024_072.jpg/250px-Rund_um_K%C3%B6ln_2024_072.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -38171,7 +38171,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/ALEOTTI_Giovanni.jpg/250px-ALEOTTI_Giovanni.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -38703,7 +38703,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -38893,7 +38893,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -39235,7 +39235,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -39729,7 +39729,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/2022-08-17_European_Championships_2022_%E2%80%93_Road_Cycling_Men%27s_Time_Trial_by_Sandro_Halank%E2%80%93033.jpg/250px-2022-08-17_European_Championships_2022_%E2%80%93_Road_Cycling_Men%27s_Time_Trial_by_Sandro_Halank%E2%80%93033.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -39767,7 +39767,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -39805,7 +39805,7 @@
       "weightKg": null,
       "heightCm": 176,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Rund_um_K%C3%B6ln_2026_110.jpg/250px-Rund_um_K%C3%B6ln_2026_110.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -39843,7 +39843,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -39881,7 +39881,7 @@
       "weightKg": null,
       "heightCm": 180,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Viktor_Soenens.jpg/250px-Viktor_Soenens.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -39957,7 +39957,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -40185,7 +40185,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Fran%C3%A7ois_Henri_%28cropped%29.jpg/250px-Fran%C3%A7ois_Henri_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -40223,7 +40223,7 @@
       "weightKg": null,
       "heightCm": 177,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -40375,7 +40375,7 @@
       "weightKg": 67.0,
       "heightCm": 184,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Lars_Craps_at_Renewi_Tour_2024.jpg/250px-Lars_Craps_at_Renewi_Tour_2024.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -40489,7 +40489,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Matteo_Milan_%282026%29.jpg/250px-Matteo_Milan_%282026%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -40907,7 +40907,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": null,
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -41325,7 +41325,7 @@
       "weightKg": 77.0,
       "heightCm": 184,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Vuelta_a_Espa%C3%B1a_2023_Contrarreloj_Valladolid-25.jpg/250px-Vuelta_a_Espa%C3%B1a_2023_Contrarreloj_Valladolid-25.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -41515,7 +41515,7 @@
       "weightKg": 61.0,
       "heightCm": 176,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/GIRO8066_Pelayo_Sanchez_%2853750576055%29.jpg/250px-GIRO8066_Pelayo_Sanchez_%2853750576055%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -41705,7 +41705,7 @@
       "weightKg": 62.0,
       "heightCm": 184,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/2021-07-25_0704_Reuben_Thompson_%28Tour_Alsace%29.jpg/250px-2021-07-25_0704_Reuben_Thompson_%28Tour_Alsace%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -41743,7 +41743,7 @@
       "weightKg": 65.0,
       "heightCm": 178,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Enzo_Paleni.jpg/250px-Enzo_Paleni.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -41781,7 +41781,7 @@
       "weightKg": null,
       "heightCm": null,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/NM_landevei_fellesstart_2020_R%C3%B8yse_-_72_Anders_Halland_Johannessen.jpg/250px-NM_landevei_fellesstart_2020_R%C3%B8yse_-_72_Anders_Halland_Johannessen.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -42009,7 +42009,7 @@
       "weightKg": 75.0,
       "heightCm": 182,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Baptiste_Veistroffer.jpg/250px-Baptiste_Veistroffer.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,
@@ -42047,7 +42047,7 @@
       "weightKg": null,
       "heightCm": 182,
       "photoUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Johannes_Staune-Mittet_at_Tour_of_Norway_2023.JPG/250px-Johannes_Staune-Mittet_at_Tour_of_Norway_2023.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-      "riderType": "GC",
+      "riderType": "All-Rounder",
       "specialtyScores": {
         "oneDay": 0,
         "gc": 0,

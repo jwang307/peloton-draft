@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Activity,
   ArrowLeft,
@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Grid3X3,
   HeartPulse,
+  Settings,
   Trophy,
 } from 'lucide-react';
 import {
@@ -23,6 +24,7 @@ import {
 } from 'recharts';
 import { backend } from '../lib/api';
 import { useApp } from '../contexts/AppContext';
+import { LeagueSettingsModal } from '../components/LeagueSettingsModal';
 import {
   CHART_PALETTE,
   formatPoints,
@@ -72,9 +74,11 @@ const ARCHETYPE_COLORS: Readonly<Record<RiderType, string>> = {
 export function LeagueStandingsPage() {
   const { leagueId } = useParams<{ leagueId: string }>();
   const { user, ridersById, openRiderDrawer } = useApp();
+  const navigate = useNavigate();
 
   const [snapshot, setSnapshot] = useState<LeagueSnapshot | null>(null);
   const [injuries, setInjuries] = useState<RiderInjuryStatus[]>([]);
+  const [showSettings, setShowSettings] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [hiddenTeamIds, setHiddenTeamIds] = useState<Set<string>>(new Set());
@@ -402,6 +406,16 @@ export function LeagueStandingsPage() {
             <Grid3X3 className="h-3.5 w-3.5 text-[#6B6860]" />
             Draft board
           </Link>
+          {user?.id === league.commissionerId && (
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-white px-3.5 py-2 text-xs font-medium text-[#141413] hover:bg-stone-50 transition"
+            >
+              <Settings className="h-3.5 w-3.5 text-[#6B6860]" />
+              Settings
+            </button>
+          )}
         </div>
       </div>
 
@@ -893,6 +907,15 @@ export function LeagueStandingsPage() {
           </section>
         </div>
       </div>
+
+      {showSettings && (
+        <LeagueSettingsModal
+          league={league}
+          onClose={() => setShowSettings(false)}
+          onSaved={refresh}
+          onDeleted={() => navigate('/leagues')}
+        />
+      )}
     </div>
   );
 }
