@@ -198,17 +198,13 @@ export function AuthPage() {
             Peloton Draft
           </h1>
 
-          <p className="animate-fade-up-d2 mx-auto mt-5 max-w-lg text-base sm:text-lg leading-relaxed text-[#6B6860]">
-            Snake draft 30 WorldTour riders with friends. Highest cumulative 2027 UCI points wins.
-          </p>
-
-          <div className="animate-fade-up-d3 mt-8 flex flex-wrap items-center justify-center gap-3">
+          <div className="animate-fade-up-d2 mt-8 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => scrollToSection('sign-in')}
               className="inline-flex items-center gap-2 rounded-xl bg-[#141413] px-5 py-3 text-sm font-medium text-white hover:bg-stone-800 transition"
             >
-              Sign in or create league
+              Sign in
               <ArrowRight className="h-4 w-4" />
             </button>
             <button
@@ -220,18 +216,10 @@ export function AuthPage() {
               <ArrowDown className="h-3.5 w-3.5 text-[#6B6860]" />
             </button>
           </div>
-
-          <div className="animate-fade-up-d3 mt-12 inline-flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t border-[#E7E5E0] pt-5 font-mono-num text-xs text-[#6B6860]">
-            <span>{riders.length || 495} WorldTour riders</span>
-            <span>·</span>
-            <span>18 WorldTeams</span>
-            <span>·</span>
-            <span>Official UCI DataRide</span>
-          </div>
         </div>
       </section>
 
-      {/* Scroll-triggered overview of how the league works */}
+      {/* Scroll-triggered overview */}
       <section
         id="how-it-works"
         className="mx-auto w-full max-w-5xl px-4 py-20 sm:px-6 space-y-20"
@@ -240,13 +228,9 @@ export function AuthPage() {
         <RevealOnScroll className="grid items-center gap-8 md:grid-cols-12 border-t border-[#E7E5E0] pt-12">
           <div className="md:col-span-5 space-y-2">
             <span className="font-mono-num text-xs text-[#6B6860]">01</span>
-            <h2 className="font-editorial text-3xl font-medium text-[#141413]">
-              Snake draft up to 30 riders
+            <h2 className="font-editorial text-2xl sm:text-3xl font-medium leading-snug text-[#141413]">
+              Snake draft up to 30 WorldTour riders per team.
             </h2>
-            <p className="text-sm leading-relaxed text-[#6B6860]">
-              Create a private league with an invite code or open a public lobby. Run a live timed
-              draft or pick asynchronously across days with automatic snake turn order.
-            </p>
           </div>
 
           <div className="md:col-span-7 rounded-2xl border border-[#E7E5E0] bg-white p-5">
@@ -298,13 +282,9 @@ export function AuthPage() {
         >
           <div className="md:col-span-5 space-y-2">
             <span className="font-mono-num text-xs text-[#6B6860]">02</span>
-            <h2 className="font-editorial text-3xl font-medium text-[#141413]">
-              Official UCI DataRide stats
+            <h2 className="font-editorial text-2xl sm:text-3xl font-medium leading-snug text-[#141413]">
+              Scout riders using official UCI DataRide stats.
             </h2>
-            <p className="text-sm leading-relaxed text-[#6B6860]">
-              Every rider profile pulls final 2026 UCI points, official race-by-race totals, age,
-              weight, and portraits so you can scout all 18 WorldTeams before picking.
-            </p>
           </div>
 
           <div className="md:col-span-7 rounded-2xl border border-[#E7E5E0] bg-white overflow-hidden">
@@ -356,13 +336,9 @@ export function AuthPage() {
         >
           <div className="md:col-span-5 space-y-2">
             <span className="font-mono-num text-xs text-[#6B6860]">03</span>
-            <h2 className="font-editorial text-3xl font-medium text-[#141413]">
-              Track 2027 points all year
+            <h2 className="font-editorial text-2xl sm:text-3xl font-medium leading-snug text-[#141413]">
+              Track your team&apos;s UCI points across the 2027 season.
             </h2>
-            <p className="text-sm leading-relaxed text-[#6B6860]">
-              Follow cumulative team standings from January through October, race scoring feeds,
-              squad contributor charts, and injury reports as WorldTour races unfold.
-            </p>
           </div>
 
           <div className="md:col-span-7 rounded-2xl border border-[#E7E5E0] bg-white p-5">
@@ -405,12 +381,9 @@ export function AuthPage() {
         className="border-t border-[#E7E5E0] bg-white/60 px-4 py-20 sm:px-6"
       >
         <RevealOnScroll className="mx-auto w-full max-w-sm">
-          <div className="mb-6 text-center">
-            <h2 className="font-editorial text-3xl font-medium text-[#141413]">Sign in</h2>
-            <p className="mt-1 text-xs text-[#6B6860]">
-              Enter your account to manage leagues and draft teams.
-            </p>
-          </div>
+          <h2 className="mb-6 text-center font-editorial text-3xl font-medium text-[#141413]">
+            Sign in
+          </h2>
 
           <div className="rounded-2xl border border-[#E7E5E0] bg-white p-6 shadow-xs">
             <div className="flex rounded-xl bg-[#FAF9F6] p-1 border border-[#E7E5E0]">
