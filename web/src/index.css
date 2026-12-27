@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --paper: #FAF9F6;
+    --surface: #FFFFFF;
+    --ink: #141413;
+    --muted: #6B6860;
+    --line: #E7E5E0;
+    --maillot: #D99B00;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--paper);
+    color: var(--ink);
+  }
+}
+
+.font-editorial {
+  font-family: 'Instrument Serif', Georgia, serif;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle UCI World Champion rainbow accent strip */
+.uci-rainbow-bar {
+  background: linear-gradient(
+    90deg,
+    #0072BC 0%, #0072BC 20%,
+    #ED1C24 20%, #ED1C24 40%,
+    #141413 40%, #141413 60%,
+    #FDB913 60%, #FDB913 80%,
+    #00A651 80%, #00A651 100%
+  );
+}
+
+/* Custom sleek scrollbars for dense draft boards */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #D6D3CB;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #B4B0A5;
+}

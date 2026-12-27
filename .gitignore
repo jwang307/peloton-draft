@@ -1,0 +1,11 @@
+node_modules/
+web/dist/
+web/.env
+web/.env.local
+.env
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+*.tsbuildinfo
+

@@ -1,0 +1,263 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Check, Clock, Copy, Play, Shuffle, UserPlus } from 'lucide-react';
+import { backend } from '../lib/api';
+import { useApp } from '../contexts/AppContext';
+import type { LeagueSnapshot } from '../types/domain';
+
+export function LeagueLobbyPage() {
+  const { leagueId } = useParams<{ leagueId: string }>();
+  const { user, backendMode } = useApp();
+  const navigate = useNavigate();
+
+  const [snapshot, setSnapshot] = useState<LeagueSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const [newFriendName, setNewFriendName] = useState('');
+  const [newFriendTeam, setNewFriendTeam] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (!leagueId) return;
+    try {
+      const snap = await backend.getLeagueSnapshot(leagueId);
+      setSnapshot(snap);
+      if (snap.league.status === 'drafting') {
+        navigate(`/leagues/${leagueId}/draft`, { replace: true });
+      } else if (snap.league.status === 'active') {
+        navigate(`/leagues/${leagueId}`, { replace: true });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load lobby');
+    } finally {
+      setLoading(false);
+    }
+  }, [leagueId, navigate]);
+
+  useEffect(() => {
+    void refresh();
+    if (!leagueId) return;
+    return backend.subscribeToLeague(leagueId, () => {
+      void refresh();
+    });
+  }, [leagueId, refresh]);
+
+  async function handleCopyCode() {
+    if (!snapshot) return;
+    await navigator.clipboard.writeText(snapshot.league.inviteCode);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  }
+
+  async function handleRandomize() {
+    if (!leagueId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await backend.randomizeDraftOrder(leagueId);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not randomize order');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStartDraft() {
+    if (!leagueId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await backend.startDraft(leagueId);
+      navigate(`/leagues/${leagueId}/draft`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start draft');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAddDemoManager(e: FormEvent) {
+    e.preventDefault();
+    if (!leagueId || !backend.addDemoManagerToLeague) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await backend.addDemoManagerToLeague(leagueId, newFriendName, newFriendTeam);
+      setNewFriendName('');
+      setNewFriendTeam('');
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add friend');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) {
+    return <div className="h-64 animate-pulse rounded-2xl border border-[#E7E5E0] bg-white" />;
+  }
+
+  if (!snapshot) {
+    return (
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+        {error ?? 'League not found.'}
+      </div>
+    );
+  }
+
+  const { league, teams } = snapshot;
+  const isCommissioner = user?.id === league.commissionerId;
+
+  return (
+    <div className="space-y-6">
+      <Link
+        to="/leagues"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B6860] hover:text-[#141413]"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" /> Leagues
+      </Link>
+
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2 text-xs text-[#6B6860]">
+            <span>{league.seasonYear} WorldTour</span>
+            <span>·</span>
+            <span>{league.rosterSize} riders</span>
+            <span>·</span>
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3 w-3" />
+              {league.pickTimerSeconds ? `${league.pickTimerSeconds}s clock` : 'Async'}
+            </span>
+          </div>
+          <h1 className="mt-1 font-editorial text-4xl tracking-tight text-[#141413]">
+            {league.name}
+          </h1>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-xl border border-[#E7E5E0] bg-white px-4 py-2">
+          <div>
+            <div className="text-[10px] uppercase tracking-wider text-[#6B6860]">Invite code</div>
+            <div className="font-mono-num text-base font-semibold tracking-wider text-[#141413]">
+              {league.inviteCode}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleCopyCode()}
+            className="ml-2 rounded-lg border border-[#E7E5E0] p-1.5 text-[#6B6860] hover:text-[#141413]"
+            title="Copy invite code"
+          >
+            {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          {error}
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-7 rounded-2xl border border-[#E7E5E0] bg-white p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xs font-medium uppercase tracking-wider text-[#6B6860]">
+              Draft order ({teams.length})
+            </h2>
+            {isCommissioner && teams.length >= 2 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleRandomize()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] px-3 py-1.5 text-xs font-medium text-[#141413] hover:bg-stone-50"
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+                Shuffle
+              </button>
+            )}
+          </div>
+
+          <div className="divide-y divide-[#F0EEE9]">
+            {teams.map((t) => (
+              <div key={t.id} className="flex items-center justify-between py-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FAF9F6] border border-[#E7E5E0] font-mono-num text-xs font-semibold text-[#141413]">
+                    {t.draftSlot}
+                  </span>
+                  <div>
+                    <div className="text-sm font-medium text-[#141413]">
+                      {t.teamName}
+                      {t.userId === user?.id && (
+                        <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-[#6B6860]">
+                          You
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-[#6B6860]">{t.managerName}</div>
+                  </div>
+                </div>
+                <span className="font-mono-num text-xs text-[#6B6860]">Pick #{t.draftSlot}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 space-y-4">
+          <div className="rounded-2xl border border-[#E7E5E0] bg-white p-5 space-y-4">
+            {isCommissioner ? (
+              <button
+                type="button"
+                disabled={busy || teams.length < 2}
+                onClick={() => void handleStartDraft()}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#141413] px-4 py-3 text-sm font-medium text-white hover:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-300 transition"
+              >
+                <Play className="h-4 w-4" />
+                {teams.length < 2 ? 'Need at least 2 teams' : 'Start snake draft'}
+              </button>
+            ) : (
+              <p className="text-xs text-[#6B6860]">Waiting for commissioner to start the draft.</p>
+            )}
+          </div>
+
+          {backendMode === 'demo' && isCommissioner && (
+            <form
+              onSubmit={handleAddDemoManager}
+              className="rounded-2xl border border-[#E7E5E0] bg-white p-5 space-y-3"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[#6B6860]">
+                <UserPlus className="h-3.5 w-3.5" />
+                Add local test manager
+              </div>
+              <input
+                type="text"
+                required
+                value={newFriendName}
+                onChange={(e) => setNewFriendName(e.target.value)}
+                placeholder="Manager name"
+                className="w-full rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 text-sm outline-none focus:border-[#141413] focus:bg-white"
+              />
+              <input
+                type="text"
+                required
+                value={newFriendTeam}
+                onChange={(e) => setNewFriendTeam(e.target.value)}
+                placeholder="Team name"
+                className="w-full rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 text-sm outline-none focus:border-[#141413] focus:bg-white"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full rounded-xl border border-[#141413] py-2 text-xs font-medium text-[#141413] hover:bg-stone-50"
+              >
+                Add to lobby
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

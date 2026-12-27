@@ -1,0 +1,643 @@
+"""Official UCI DataRide (dataride.uci.ch) + Wikipedia open-data provider.
+
+Pulls verifiable, official UCI Men Elite road rankings, 18 UCI WorldTeam rosters,
+official race-by-race UCI points (IndividualEventRankings), and One-Day / Stage-Race
+UCI ranking splits with zero Cloudflare issues. Enriches rider portraits, heights,
+and weights via the open Wikipedia Action API (batched, no API key required).
+"""
+
+from __future__ import annotations
+
+import concurrent.futures
+import datetime as dt
+import json
+import logging
+import re
+import time
+import urllib.parse
+import urllib.request
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+DATARIDE_BASE = "https://dataride.uci.ch"
+WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
+USER_AGENT = "PelotonDraft/1.0 (+https://github.com/peloton-draft)"
+
+# Official 18 UCI WorldTeams (2026-2028 UCI WorldTour cycle codes on dataride.uci.ch)
+UCI_WORLDTEAM_CODES: dict[str, str] = {
+    "APT": "Alpecin-Premier Tech",
+    "DCT": "Decathlon CMA CGM Team",
+    "EFE": "EF Education - EasyPost",
+    "GFC": "Groupama-FDJ United",
+    "JAY": "Team Jayco AlUla",
+    "LOI": "Lotto Intermarché",
+    "LTK": "Lidl-Trek",
+    "MOV": "Movistar Team",
+    "NCI": "Netcompany INEOS",
+    "NSN": "NSN Cycling Team",
+    "RBH": "Red Bull - BORA - hansgrohe",
+    "SOQ": "Soudal Quick-Step",
+    "TBV": "Bahrain Victorious",
+    "TPP": "Team Picnic PostNL",
+    "TVL": "Team Visma | Lease a Bike",
+    "UEX": "UAE Team Emirates XRG",
+    "UXM": "Uno-X Mobility",
+    "XAT": "XDS Astana Team",
+}
+
+# UCI Discipline/Category constants for Road Men Elite
+ROAD_DISCIPLINE_ID = 10
+MEN_ELITE_CATEGORY_ID = 22
+RANKING_WORLD_INDIVIDUAL = 1
+RANKING_STAGE_RACE = 236
+RANKING_ONE_DAY = 237
+
+
+def _http_get_json(url: str, timeout: int = 25) -> Any:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _http_post_json(path: str, payload: dict[str, Any], timeout: int = 12) -> Any:
+    body = urllib.parse.urlencode(payload).encode("utf-8")
+    req = urllib.request.Request(
+        DATARIDE_BASE + path,
+        data=body,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _parse_dotnet_date(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    m = re.search(r"/Date\((-?\d+)\)/", raw)
+    if not m:
+        return None
+    ms = int(m.group(1))
+    if ms < -2208988800000:  # Ignore sentinel /Date(-62135596800000)/
+        return None
+    d = dt.datetime.fromtimestamp(ms / 1000.0, tz=dt.timezone.utc).date()
+    return d.isoformat()
+
+
+def _format_uci_display_name(display_name: str) -> str:
+    """Convert UCI 'POGAČAR Tadej' or 'VAN DER POEL Mathieu' -> 'Tadej Pogačar' / 'Mathieu van der Poel'."""
+    tokens = display_name.strip().split()
+    if len(tokens) < 2:
+        return display_name.strip().title()
+
+    # UCI lists LASTNAME(S) in ALL CAPS followed by Firstname(s) in Title Case
+    surname_parts: list[str] = []
+    given_parts: list[str] = []
+    in_surname = True
+    for tok in tokens:
+        if in_surname and tok == tok.upper() and any(ch.isalpha() for ch in tok):
+            surname_parts.append(tok)
+        else:
+            in_surname = False
+            given_parts.append(tok)
+
+    if not given_parts or not surname_parts:
+        return display_name.strip()
+
+    particles = {"van", "der", "den", "de", "la", "le", "di", "da", "del", "della", "du", "ten", "ter", "dos", "das"}
+    formatted_surname: list[str] = []
+    for idx, part in enumerate(surname_parts):
+        low = part.lower()
+        if low in particles and idx < len(surname_parts) - 1:
+            formatted_surname.append(low)
+        elif "-" in part:
+            formatted_surname.append("-".join(seg.capitalize() for seg in part.split("-")))
+        elif "'" in part:
+            segs = part.split("'")
+            formatted_surname.append("'".join(s.capitalize() for s in segs))
+        else:
+            formatted_surname.append(part.capitalize())
+
+    return f"{' '.join(given_parts)} {' '.join(formatted_surname)}"
+
+
+def _slugify(name: str) -> str:
+    replacements = {
+        "č": "c", "ć": "c", "ž": "z", "š": "s", "ã": "a", "á": "a", "à": "a", "ä": "a", "å": "a",
+        "é": "e", "è": "e", "ê": "e", "ë": "e", "í": "i", "ì": "i", "î": "i", "ï": "i",
+        "ó": "o", "ò": "o", "ô": "o", "ø": "o", "ö": "o", "ú": "u", "ù": "u", "ü": "u",
+        "ñ": "n", "ł": "l", "ņ": "n", "æ": "ae", "ý": "y", "ř": "r", "ě": "e", "ů": "u",
+        "ď": "d", "ť": "t", "ň": "n", "đ": "d", "ğ": "g", "ş": "s", "ı": "i", "'": "",
+    }
+    s = name.lower()
+    for src, dst in replacements.items():
+        s = s.replace(src, dst)
+    s = re.sub(r"[^a-z0-9\s-]", "", s)
+    return "-".join(s.split())
+
+
+def get_road_seasons() -> dict[int, int]:
+    """Return mapping of calendar year (e.g. 2026, 2027) -> UCI DisciplineSeasonId."""
+    rows = _http_get_json(f"{DATARIDE_BASE}/iframe/GetDisciplineSeasons/?disciplineId={ROAD_DISCIPLINE_ID}")
+    return {int(r["Year"]): int(r["Id"]) for r in rows if r.get("Year") and r.get("Id")}
+
+
+def get_ranking_moments(season_id: int) -> dict[int, tuple[int, str | None]]:
+    """Return mapping of rankingId -> (momentId, computation_date_iso) for Men Elite Road."""
+    groups = _http_post_json(
+        "/iframe/RankingsDiscipline/",
+        {
+            "disciplineId": ROAD_DISCIPLINE_ID,
+            "take": 40,
+            "skip": 0,
+            "page": 1,
+            "pageSize": 40,
+            "filter[filters][0][field]": "RaceTypeId",
+            "filter[filters][0][value]": 0,
+            "filter[filters][1][field]": "CategoryId",
+            "filter[filters][1][value]": MEN_ELITE_CATEGORY_ID,
+            "filter[filters][2][field]": "SeasonId",
+            "filter[filters][2][value]": season_id,
+        },
+    )
+    out: dict[int, tuple[int, str | None]] = {}
+    for g in groups:
+        for r in g.get("Rankings", []):
+            rid = int(r["Id"])
+            mid = int(r["MomentId"])
+            comp_date = None
+            objs = r.get("ObjectRankings") or []
+            if objs:
+                comp_date = _parse_dotnet_date(objs[0].get("ComputationDate"))
+            out[rid] = (mid, comp_date)
+    return out
+
+
+def fetch_all_ranked_riders(
+    ranking_id: int,
+    season_id: int,
+    moment_id: int,
+    page_size: int = 1000,
+) -> list[dict[str, Any]]:
+    """Fetch all rows from UCI DataRide ObjectRankings for a given ranking/season/moment."""
+    rows: list[dict[str, Any]] = []
+    skip = 0
+    page = 1
+    while True:
+        res = _http_post_json(
+            "/iframe/ObjectRankings/",
+            {
+                "rankingId": ranking_id,
+                "disciplineId": ROAD_DISCIPLINE_ID,
+                "rankingTypeId": 1,
+                "take": page_size,
+                "skip": skip,
+                "page": page,
+                "pageSize": page_size,
+                "filter[filters][0][field]": "RaceTypeId",
+                "filter[filters][0][value]": 0,
+                "filter[filters][1][field]": "CategoryId",
+                "filter[filters][1][value]": MEN_ELITE_CATEGORY_ID,
+                "filter[filters][2][field]": "SeasonId",
+                "filter[filters][2][value]": season_id,
+                "filter[filters][3][field]": "MomentId",
+                "filter[filters][3][value]": moment_id,
+            },
+        )
+        batch = res.get("data") or []
+        rows.extend(batch)
+        total = int(res.get("total") or 0)
+        if not batch or len(rows) >= total:
+            break
+        skip += page_size
+        page += 1
+    return rows
+
+
+def fetch_rider_uci_results(
+    object_id: int,
+    season_id: int,
+    moment_id: int,
+    take: int = 60,
+) -> list[dict[str, Any]]:
+    """Fetch official race-by-race UCI points contributing to a rider's UCI World Ranking."""
+    res = _http_post_json(
+        "/iframe/IndividualEventRankings/",
+        {
+            "individualId": object_id,
+            "rankingId": RANKING_WORLD_INDIVIDUAL,
+            "momentId": moment_id,
+            "groupId": 1,
+            "baseRankingTypeId": 1,
+            "disciplineSeasonId": season_id,
+            "disciplineId": ROAD_DISCIPLINE_ID,
+            "categoryId": MEN_ELITE_CATEGORY_ID,
+            "raceTypeId": 0,
+            "countryId": 0,
+            "teamId": 0,
+            "take": take,
+            "skip": 0,
+            "page": 1,
+            "pageSize": take,
+        },
+    )
+    items = res.get("data") or []
+    results: list[dict[str, Any]] = []
+    for item in items:
+        pts_raw = item.get("Points")
+        pts = int(round(float(pts_raw))) if pts_raw is not None else 0
+        if pts <= 0:
+            continue
+        race_date = _parse_dotnet_date(item.get("StartDate")) or "2026-01-01"
+        season_yr = int(race_date[:4])
+        comp_name = str(item.get("CompetitionName") or item.get("Name") or "UCI Race").strip()
+        race_name = str(item.get("RaceName") or "").strip()
+        event_name = str(item.get("EventName") or "").strip()
+        if race_name and race_name.lower() != comp_name.lower():
+            stage_label = race_name
+        elif "general" in event_name.lower():
+            stage_label = "GC"
+        elif "one day" in str(item.get("ClassName") or "").lower():
+            stage_label = "One-day"
+        else:
+            stage_label = event_name or "Race"
+
+        results.append(
+            {
+                "season": season_yr,
+                "raceDate": race_date,
+                "raceName": comp_name,
+                "raceClass": str(item.get("ClassCode") or "UCI").strip(),
+                "stageLabel": stage_label,
+                "position": str(item.get("Rank") or "-"),
+                "uciPoints": pts,
+                "externalKey": f"uci:{item.get('ResultId') or item.get('ComputedPointId') or race_date}:{pts}",
+            }
+        )
+    results.sort(key=lambda r: (r["raceDate"], r["uciPoints"]), reverse=True)
+    return results
+
+
+def _parse_infobox_metric(wikitext: str, field: str, unit_pattern: str) -> float | None:
+    m = re.search(
+        rf"\|\s*{field}\s*=\s*([^\n|]+)",
+        wikitext,
+        flags=re.IGNORECASE,
+    )
+    if not m:
+        return None
+    val = m.group(1)
+    # Handle {{convert|66|kg|...}} or "66 kg" or "1.76 m" or "176 cm"
+    c = re.search(rf"(\d+(?:\.\d+)?)\s*(?:\|\s*)?{unit_pattern}", val, flags=re.IGNORECASE)
+    if c:
+        return float(c.group(1))
+    return None
+
+
+def enrich_from_wikipedia(names: list[str]) -> dict[str, dict[str, Any]]:
+    """Batch-fetch Wikimedia Commons portraits + height/weight from Wikipedia infoboxes."""
+    enriched: dict[str, dict[str, Any]] = {}
+    batch_size = 35
+    for i in range(0, len(names), batch_size):
+        batch = names[i : i + batch_size]
+        params = {
+            "action": "query",
+            "titles": "|".join(batch),
+            "prop": "pageimages|revisions",
+            "pithumbsize": 240,
+            "rvprop": "content",
+            "rvslots": "main",
+            "rvsection": 0,
+            "redirects": 1,
+            "format": "json",
+            "formatversion": 2,
+        }
+        url = f"{WIKIPEDIA_API}?{urllib.parse.urlencode(params)}"
+        try:
+            data = _http_get_json(url, timeout=25)
+        except Exception as exc:
+            logger.warning("Wikipedia batch %d skipped: %s", i // batch_size, exc)
+            continue
+
+        query = data.get("query") or {}
+        # Map redirects & normalizations back to requested name
+        alias_to_canonical: dict[str, str] = {}
+        for norm in query.get("normalized") or []:
+            alias_to_canonical[norm["from"]] = norm["to"]
+        for redir in query.get("redirects") or []:
+            alias_to_canonical[redir["from"]] = redir["to"]
+
+        pages_by_title: dict[str, dict[str, Any]] = {}
+        for page in query.get("pages") or []:
+            if page.get("missing"):
+                continue
+            thumb = (page.get("thumbnail") or {}).get("source")
+            revs = page.get("revisions") or []
+            wikitext = ""
+            if revs:
+                wikitext = (revs[0].get("slots", {}).get("main", {}) or {}).get("content", "")
+
+            # Only accept cyclist pages to avoid homonym collisions
+            if wikitext and not any(
+                kw in wikitext.lower()
+                for kw in ("cyclist", "cycling", "worldtour", "proteam", "uci", "pro cycling", "bicycle")
+            ):
+                continue
+
+            weight_kg = _parse_infobox_metric(wikitext, "weight", "kg")
+            height_m = _parse_infobox_metric(wikitext, "height", "m\\b")
+            height_cm = _parse_infobox_metric(wikitext, "height", "cm")
+            if height_cm is None and height_m is not None and 1.4 <= height_m <= 2.2:
+                height_cm = round(height_m * 100)
+            if weight_kg is not None and not (45 <= weight_kg <= 105):
+                weight_kg = None
+            if height_cm is not None and not (150 <= height_cm <= 210):
+                height_cm = None
+
+            pages_by_title[page["title"]] = {
+                "photoUrl": thumb,
+                "weightKg": round(weight_kg, 1) if weight_kg is not None else None,
+                "heightCm": int(round(height_cm)) if height_cm is not None else None,
+            }
+
+        for req_name in batch:
+            t = alias_to_canonical.get(req_name, req_name)
+            t = alias_to_canonical.get(t, t)
+            if t in pages_by_title:
+                enriched[req_name] = pages_by_title[t]
+
+        time.sleep(0.15)
+    return enriched
+
+
+def classify_rider_type(
+    one_day_pts: float,
+    stage_race_pts: float,
+    weight_kg: float | None,
+    results: list[dict[str, Any]],
+) -> tuple[str, dict[str, int]]:
+    """Derive a grounded rider type & specialty scores from real official UCI points + results."""
+    total = one_day_pts + stage_race_pts
+    # Inspect real UCI race results for TT / Sprint / Climber signals
+    tt_pts = sum(
+        r["uciPoints"]
+        for r in results
+        if any(k in (r["stageLabel"] + " " + r["raceName"]).lower() for k in ("itt", "time trial", "chrono", "prologue"))
+    )
+    gc_pts = sum(r["uciPoints"] for r in results if r["stageLabel"] == "GC")
+    stage_pts = sum(r["uciPoints"] for r in results if "stage" in r["stageLabel"].lower())
+
+    one_day_ratio = (one_day_pts / total) if total > 0 else 0.5
+    stage_ratio = (stage_race_pts / total) if total > 0 else 0.5
+
+    # Normalized 0..100 display bars grounded in actual UCI ranking output
+    max_ref = max(total, 1.0)
+    one_day_score = min(100, int(round((one_day_pts / max(max_ref * 0.75, 400)) * 100)))
+    gc_score = min(100, int(round((stage_race_pts / max(max_ref * 0.75, 400)) * 100)))
+    tt_score = min(100, int(round((tt_pts / max(max_ref * 0.25, 120)) * 100)))
+    climber_score = min(
+        100,
+        int(
+            round(
+                gc_score * (1.05 if weight_kg and weight_kg <= 64 else 0.85)
+            )
+        ),
+    )
+    sprint_score = min(
+        100,
+        int(
+            round(
+                (stage_pts / max(max_ref * 0.45, 200)) * 100
+                if (weight_kg is None or weight_kg >= 68)
+                else 25
+            )
+        ),
+    )
+
+    if total < 40:
+        rider_type = "All-Rounder"
+    elif tt_pts >= total * 0.30 and tt_pts >= 250:
+        rider_type = "Time Trialist"
+    elif stage_ratio >= 0.62:
+        if weight_kg is not None and weight_kg <= 63 and gc_pts < stage_pts:
+            rider_type = "Climber"
+        elif weight_kg is not None and weight_kg >= 73 and gc_pts < stage_pts:
+            rider_type = "Sprinter"
+        else:
+            rider_type = "GC"
+    elif one_day_ratio >= 0.62:
+        if weight_kg is not None and weight_kg >= 74 and stage_pts >= 150:
+            rider_type = "Sprinter"
+        elif weight_kg is not None and weight_kg <= 66:
+            rider_type = "Puncheur"
+        else:
+            rider_type = "Classics"
+    else:
+        if weight_kg is not None and weight_kg >= 74 and stage_pts >= gc_pts and stage_pts >= 150:
+            rider_type = "Sprinter"
+        elif gc_pts >= 300:
+            rider_type = "GC"
+        else:
+            rider_type = "All-Rounder"
+
+    return rider_type, {
+        "oneDay": max(5, one_day_score),
+        "gc": max(5, gc_score),
+        "tt": max(5, tt_score),
+        "sprint": max(5, sprint_score),
+        "climber": max(5, climber_score),
+    }
+
+
+def build_verified_worldtour_catalog(
+    target_season: int = 2027,
+    results_top_n: int = 180,
+) -> dict[str, Any]:
+    """Fetch 100% real UCI WorldTour riders & verifiable UCI points from dataride.uci.ch + Wikipedia."""
+    seasons = get_road_seasons()
+    prev_season_yr = target_season - 1
+    prev_season_id = seasons[prev_season_yr]
+    curr_season_id = seasons.get(target_season, prev_season_id)
+
+    prev_moments = get_ranking_moments(prev_season_id)
+    curr_moments = get_ranking_moments(curr_season_id)
+
+    prev_world_moment, prev_comp_date = prev_moments[RANKING_WORLD_INDIVIDUAL]
+    curr_world_moment, curr_comp_date = curr_moments[RANKING_WORLD_INDIVIDUAL]
+    one_day_moment, _ = prev_moments[RANKING_ONE_DAY]
+    stage_race_moment, _ = prev_moments[RANKING_STAGE_RACE]
+
+    logger.info(
+        "UCI DataRide moments: %d World=%d (%s), %d World=%d (%s)",
+        prev_season_yr,
+        prev_world_moment,
+        prev_comp_date,
+        target_season,
+        curr_world_moment,
+        curr_comp_date,
+    )
+
+    # Pull official rankings in parallel
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        f_curr = pool.submit(fetch_all_ranked_riders, RANKING_WORLD_INDIVIDUAL, curr_season_id, curr_world_moment)
+        f_prev = pool.submit(fetch_all_ranked_riders, RANKING_WORLD_INDIVIDUAL, prev_season_id, prev_world_moment)
+        f_oneday = pool.submit(fetch_all_ranked_riders, RANKING_ONE_DAY, prev_season_id, one_day_moment)
+        f_stage = pool.submit(fetch_all_ranked_riders, RANKING_STAGE_RACE, prev_season_id, stage_race_moment)
+
+        curr_rows = f_curr.result()
+        prev_rows = f_prev.result()
+        oneday_rows = f_oneday.result()
+        stage_rows = f_stage.result()
+
+    prev_by_uci = {str(r["UciId"]): r for r in prev_rows if r.get("UciId")}
+    oneday_by_uci = {str(r["UciId"]): float(r.get("Points") or 0) for r in oneday_rows if r.get("UciId")}
+    stage_by_uci = {str(r["UciId"]): float(r.get("Points") or 0) for r in stage_rows if r.get("UciId")}
+
+    # Keep strictly riders currently registered on the 18 UCI WorldTeams
+    wt_rows = [
+        r
+        for r in curr_rows
+        if str(r.get("TeamCode") or "").strip() in UCI_WORLDTEAM_CODES
+    ]
+    # Sort by final 2026 UCI World Ranking points descending (ties broken by current UCI rank)
+    wt_rows.sort(
+        key=lambda r: (
+            -float((prev_by_uci.get(str(r["UciId"])) or r).get("Points") or 0),
+            int(r.get("Rank") or 9999),
+        )
+    )
+    logger.info("Found %d official UCI WorldTour riders across %d WorldTeams", len(wt_rows), len(UCI_WORLDTEAM_CODES))
+
+    # Fetch real official race-by-race UCI results for the top N WorldTour riders
+    results_by_obj_id: dict[int, list[dict[str, Any]]] = {}
+    top_targets = wt_rows[:results_top_n]
+    logger.info("Fetching official UCI race-by-race results for top %d WorldTour riders...", len(top_targets))
+
+    def _fetch_one(args: tuple[int, dict[str, Any]]) -> tuple[int, list[dict[str, Any]]]:
+        pos, row = args
+        obj_id = int(row["ObjectId"])
+        try:
+            r2026 = fetch_rider_uci_results(obj_id, prev_season_id, prev_world_moment, take=35)
+        except Exception as exc:
+            logger.warning("Skipping 2026 results for %s (%s)", row.get("DisplayName"), exc)
+            r2026 = []
+
+        r2027: list[dict[str, Any]] = []
+        if dt.date.today().year >= target_season:
+            try:
+                r2027_all = fetch_rider_uci_results(obj_id, curr_season_id, curr_world_moment, take=35)
+                r2027 = [x for x in r2027_all if x["season"] >= target_season]
+            except Exception as exc:
+                logger.warning("Skipping %d results for %s (%s)", target_season, row.get("DisplayName"), exc)
+
+        seen_keys = set()
+        merged: list[dict[str, Any]] = []
+        for item in r2027 + r2026:
+            if item["externalKey"] not in seen_keys:
+                seen_keys.add(item["externalKey"])
+                merged.append(item)
+        if pos % 30 == 0:
+            logger.info("Fetched official UCI results for %d / %d riders", pos, len(top_targets))
+        return obj_id, merged
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
+        for obj_id, res_list in pool.map(_fetch_one, enumerate(top_targets, start=1)):
+            results_by_obj_id[obj_id] = res_list
+
+    # Enrich portraits, heights, and weights via Wikipedia Action API
+    formatted_names = [_format_uci_display_name(str(r["DisplayName"])) for r in wt_rows]
+    logger.info("Enriching rider portraits, heights & weights via Wikipedia API...")
+    wiki_data = enrich_from_wikipedia(formatted_names)
+    logger.info("Matched %d / %d riders on Wikipedia", len(wiki_data), len(wt_rows))
+
+    riders_out: list[dict[str, Any]] = []
+    seen_slugs: set[str] = set()
+    today_iso = dt.date.today().isoformat()
+
+    for idx, row in enumerate(wt_rows, start=1):
+        uci_id = str(row.get("UciId") or "")
+        obj_id = int(row["ObjectId"])
+        team_code = str(row["TeamCode"]).strip()
+        full_name = _format_uci_display_name(str(row["DisplayName"]))
+        base_slug = _slugify(full_name)
+        slug = base_slug if base_slug not in seen_slugs else f"{base_slug}-{uci_id[-4:]}"
+        seen_slugs.add(slug)
+
+        prev_row = prev_by_uci.get(uci_id)
+        prev_uci_points = int(round(float((prev_row or row).get("Points") or 0)))
+
+        # Strictly real calendar-year 2027 UCI points (0 until real 2027 races occur!)
+        rider_results = results_by_obj_id.get(obj_id, [])
+        curr_2027_points = sum(r["uciPoints"] for r in rider_results if r["season"] >= target_season)
+
+        wiki = wiki_data.get(full_name, {})
+        weight_kg = wiki.get("weightKg")
+        height_cm = wiki.get("heightCm")
+        photo_url = wiki.get("photoUrl")
+
+        one_day_pts = oneday_by_uci.get(uci_id, 0.0)
+        stage_race_pts = stage_by_uci.get(uci_id, 0.0)
+        rider_type, spec_scores = classify_rider_type(
+            one_day_pts, stage_race_pts, weight_kg, rider_results
+        )
+
+        # Direct official UCI DataRide verification link for this rider
+        uci_url = (
+            f"{DATARIDE_BASE}/iframe/RiderRankingDetails/{obj_id}"
+            f"?rankingId={RANKING_WORLD_INDIVIDUAL}&groupId=1&momentId={prev_world_moment}"
+            f"&baseRankingTypeId=1&disciplineSeasonId={prev_season_id}&disciplineId={ROAD_DISCIPLINE_ID}"
+            f"&categoryId={MEN_ELITE_CATEGORY_ID}&raceTypeId=0&countryId=0&teamId=0"
+        )
+
+        points_history = (
+            [{"date": today_iso, "points": curr_2027_points}]
+            if curr_2027_points > 0
+            else []
+        )
+
+        riders_out.append(
+            {
+                "id": idx,
+                "pcsSlug": slug,
+                "uciId": uci_id,
+                "uciObjectId": obj_id,
+                "uciProfileUrl": uci_url,
+                "fullName": full_name,
+                "nationality": str(row.get("CountryIsoCode2") or "XX").upper()[:2],
+                "teamName": UCI_WORLDTEAM_CODES[team_code],
+                "teamCode": team_code,
+                "teamDivision": "WT",
+                "birthdate": _parse_dotnet_date(row.get("BirthDate")),
+                "weightKg": weight_kg,
+                "heightCm": height_cm,
+                "photoUrl": photo_url,
+                "riderType": rider_type,
+                "specialtyScores": spec_scores,
+                "uciPointsCurrentSeason": curr_2027_points,
+                "uciPointsPrevSeason": prev_uci_points,
+                "uciRank": int(row.get("Rank") or idx),
+                "results": rider_results,
+                "upcomingRaces": [],
+                "pointsHistory": points_history,
+            }
+        )
+
+    return {
+        "generatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "season": target_season,
+        "dataSource": {
+            "rankings": "Official UCI DataRide (dataride.uci.ch)",
+            "prevSeasonRankingDate": prev_comp_date,
+            "currentRankingDate": curr_comp_date,
+            "biometricsAndPhotos": "Wikipedia / Wikimedia Commons API",
+            "note": (
+                f"{target_season} UCI points count only official UCI races held in {target_season} "
+                f"(currently 0 until the {target_season} WorldTour begins in January)."
+            ),
+        },
+        "worldTeams": UCI_WORLDTEAM_CODES,
+        "riders": riders_out,
+    }
