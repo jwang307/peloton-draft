@@ -18,7 +18,9 @@
 }
 
 .font-editorial {
-  font-family: 'Instrument Serif', Georgia, serif;
+  font-family: 'Newsreader', Georgia, serif;
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
 }
 
 .font-mono-num {

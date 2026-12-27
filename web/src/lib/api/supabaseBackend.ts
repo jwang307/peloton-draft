@@ -8,7 +8,10 @@ import {
   type LeagueSnapshot,
   type LeagueStatus,
   type LeagueTeam,
+  type LeagueVisibility,
+  type OnlineMember,
   type Rider,
+  type RiderInjuryStatus,
   type UserProfile,
 } from '../../types/domain';
 import { loadStaticRiderCatalog } from './catalog';
@@ -21,6 +24,9 @@ function mapLeagueRow(row: Record<string, unknown>): League {
       ? rawStatus
       : 'lobby';
 
+  const visibility: LeagueVisibility =
+    String(row.visibility ?? 'private') === 'public' ? 'public' : 'private';
+
   return {
     id: String(row.id),
     name: String(row.name),
@@ -29,6 +35,7 @@ function mapLeagueRow(row: Record<string, unknown>): League {
     commissionerId: String(row.commissioner_id),
     rosterSize: Number(row.roster_size ?? 30),
     poolScope: 'wt_only',
+    visibility,
     status,
     currentPickNumber: Number(row.current_pick_number ?? 1),
     pickTimerSeconds:
@@ -241,15 +248,55 @@ export class SupabaseBackend implements PelotonBackend {
     return this.ridersCache;
   }
 
+  async getRiderInjuryStatuses(): Promise<RiderInjuryStatus[]> {
+    const { data, error } = await this.client
+      .from('rider_statuses')
+      .select('rider_id, status, headline, expected_return, source_name, source_url, reported_at')
+      .neq('status', 'active')
+      .order('reported_at', { ascending: false });
+
+    if (error || !data) return [];
+    return data.map((row) => {
+      const s = String(row.status);
+      const status: RiderInjuryStatus['status'] =
+        s === 'injured' || s === 'sick' || s === 'dns' ? s : 'active';
+      return {
+        riderId: Number(row.rider_id),
+        status,
+        headline: String(row.headline),
+        expectedReturn: row.expected_return ? String(row.expected_return) : null,
+        sourceName: row.source_name ? String(row.source_name) : null,
+        sourceUrl: row.source_url ? String(row.source_url) : null,
+        reportedAt: String(row.reported_at),
+      };
+    });
+  }
+
   async listMyLeagues(): Promise<LeagueSnapshot[]> {
+    const user = await this.getCurrentUser();
+    if (!user) return [];
+    const { data: myTeamRows, error: teamErr } = await this.client
+      .from('league_teams')
+      .select('league_id')
+      .eq('user_id', user.id);
+    if (teamErr) throw new Error(teamErr.message);
+
+    const ids = Array.from(new Set((myTeamRows ?? []).map((r) => String(r.league_id))));
+    if (ids.length === 0) return [];
+
+    const snapshots = await Promise.all(ids.map((id) => this.getLeagueSnapshot(id)));
+    return snapshots.sort((a, b) => b.league.createdAt.localeCompare(a.league.createdAt));
+  }
+
+  async listPublicLobbyLeagues(): Promise<LeagueSnapshot[]> {
     const { data: leagueRows, error } = await this.client
       .from('leagues')
-      .select('*')
+      .select('id')
+      .eq('visibility', 'public')
+      .eq('status', 'lobby')
       .order('created_at', { ascending: false });
-    if (error) throw new Error(error.message);
-    if (!leagueRows || leagueRows.length === 0) return [];
-
-    return Promise.all(leagueRows.map((row) => this.getLeagueSnapshot(String(row.id))));
+    if (error || !leagueRows) return [];
+    return Promise.all(leagueRows.map((r) => this.getLeagueSnapshot(String(r.id))));
   }
 
   async getLeagueSnapshot(leagueId: string): Promise<LeagueSnapshot> {
@@ -313,6 +360,7 @@ export class SupabaseBackend implements PelotonBackend {
       p_roster_size: input.rosterSize,
       p_pool_scope: 'wt_only',
       p_pick_timer_seconds: input.pickTimerSeconds,
+      p_visibility: input.visibility,
     });
     if (error || !data) throw new Error(error?.message ?? 'Failed to create league');
     return mapLeagueRow(data as Record<string, unknown>);
@@ -325,6 +373,29 @@ export class SupabaseBackend implements PelotonBackend {
     });
     if (error || !data) throw new Error(error?.message ?? 'Unable to join league');
     return mapLeagueRow(data as Record<string, unknown>);
+  }
+
+  async joinPublicLeague(leagueId: string, teamName: string): Promise<League> {
+    const { data, error } = await this.client.rpc('join_public_league', {
+      p_league_id: leagueId,
+      p_team_name: teamName,
+    });
+    if (error || !data) throw new Error(error?.message ?? 'Unable to join public league');
+    return mapLeagueRow(data as Record<string, unknown>);
+  }
+
+  async deleteLeague(leagueId: string): Promise<void> {
+    const { error } = await this.client.rpc('delete_league', {
+      p_league_id: leagueId,
+    });
+    if (error) throw new Error(error.message);
+  }
+
+  async leaveLeague(leagueId: string): Promise<void> {
+    const { error } = await this.client.rpc('leave_league', {
+      p_league_id: leagueId,
+    });
+    if (error) throw new Error(error.message);
   }
 
   async renameMyTeam(teamId: string, newName: string): Promise<void> {
@@ -402,6 +473,47 @@ export class SupabaseBackend implements PelotonBackend {
         onUpdate,
       )
       .subscribe();
+
+    return () => {
+      void this.client.removeChannel(channel);
+    };
+  }
+
+  subscribeToPresence(
+    leagueId: string,
+    user: UserProfile,
+    onPresenceChange: (members: OnlineMember[]) => void,
+  ): () => void {
+    const channel = this.client.channel(`presence:league:${leagueId}`, {
+      config: { presence: { key: user.id } },
+    });
+
+    const emitState = () => {
+      const state = channel.presenceState<{ displayName?: string; onlineAt?: string }>();
+      const list: OnlineMember[] = [];
+      for (const [userId, entries] of Object.entries(state)) {
+        const latest = entries[0];
+        list.push({
+          userId,
+          displayName: latest?.displayName ?? 'Manager',
+          lastSeenAt: latest?.onlineAt ?? new Date().toISOString(),
+        });
+      }
+      onPresenceChange(list);
+    };
+
+    channel
+      .on('presence', { event: 'sync' }, emitState)
+      .on('presence', { event: 'join' }, emitState)
+      .on('presence', { event: 'leave' }, emitState)
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          void channel.track({
+            displayName: user.displayName,
+            onlineAt: new Date().toISOString(),
+          });
+        }
+      });
 
     return () => {
       void this.client.removeChannel(channel);

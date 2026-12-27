@@ -221,9 +221,14 @@ def fetch_rider_uci_results(
     object_id: int,
     season_id: int,
     moment_id: int,
-    take: int = 60,
+    take: int = 80,
 ) -> list[dict[str, Any]]:
-    """Fetch official race-by-race UCI points contributing to a rider's UCI World Ranking."""
+    """Fetch official race-by-race UCI points and aggregate per (season, raceName, stageLabel).
+
+    UCI DataRide returns separate rows when a rider earns multiple bonuses on the same stage
+    (e.g., Stage Classification +180 and Stage General Classification leader jersey +20).
+    We merge rows sharing the same event/stage so each stage appears once with summed points.
+    """
     res = _http_post_json(
         "/iframe/IndividualEventRankings/",
         {
@@ -245,7 +250,8 @@ def fetch_rider_uci_results(
         },
     )
     items = res.get("data") or []
-    results: list[dict[str, Any]] = []
+    grouped: dict[tuple[int, str, str], dict[str, Any]] = {}
+
     for item in items:
         pts_raw = item.get("Points")
         pts = int(round(float(pts_raw))) if pts_raw is not None else 0
@@ -256,44 +262,114 @@ def fetch_rider_uci_results(
         comp_name = str(item.get("CompetitionName") or item.get("Name") or "UCI Race").strip()
         race_name = str(item.get("RaceName") or "").strip()
         event_name = str(item.get("EventName") or "").strip()
-        if race_name and race_name.lower() != comp_name.lower():
+        class_name = str(item.get("ClassName") or "").strip()
+
+        if "final" in race_name.lower() or "final" in event_name.lower():
+            stage_label = "Final Classification"
+        elif race_name and race_name.lower() != comp_name.lower():
             stage_label = race_name
         elif "general" in event_name.lower():
             stage_label = "GC"
-        elif "one day" in str(item.get("ClassName") or "").lower():
+        elif "one day" in class_name.lower():
             stage_label = "One-day"
         else:
             stage_label = event_name or "Race"
 
-        results.append(
-            {
+        rank_str = str(item.get("Rank") or "-")
+        is_leader_bonus = "stage general" in event_name.lower()
+        key = (season_yr, comp_name, stage_label)
+
+        existing = grouped.get(key)
+        if existing is None:
+            grouped[key] = {
                 "season": season_yr,
                 "raceDate": race_date,
                 "raceName": comp_name,
                 "raceClass": str(item.get("ClassCode") or "UCI").strip(),
                 "stageLabel": stage_label,
-                "position": str(item.get("Rank") or "-"),
+                "position": rank_str,
                 "uciPoints": pts,
-                "externalKey": f"uci:{item.get('ResultId') or item.get('ComputedPointId') or race_date}:{pts}",
+                "externalKey": f"uci:{season_yr}:{comp_name}:{stage_label}",
+                "_isLeaderOnly": is_leader_bonus,
+                "_primaryPts": 0 if is_leader_bonus else pts,
             }
-        )
+        else:
+            existing["uciPoints"] += pts
+            if race_date > existing["raceDate"]:
+                existing["raceDate"] = race_date
+            # Prefer the actual stage/GC finish position over a leader-jersey daily bonus rank
+            if not is_leader_bonus and (existing["_isLeaderOnly"] or pts > existing["_primaryPts"]):
+                existing["position"] = rank_str
+                existing["_isLeaderOnly"] = False
+                existing["_primaryPts"] = pts
+
+    results: list[dict[str, Any]] = []
+    for entry in grouped.values():
+        entry.pop("_isLeaderOnly", None)
+        entry.pop("_primaryPts", None)
+        results.append(entry)
+
     results.sort(key=lambda r: (r["raceDate"], r["uciPoints"]), reverse=True)
     return results
 
 
-def _parse_infobox_metric(wikitext: str, field: str, unit_pattern: str) -> float | None:
-    m = re.search(
-        rf"\|\s*{field}\s*=\s*([^\n|]+)",
-        wikitext,
-        flags=re.IGNORECASE,
-    )
+def _parse_infobox_metric(wikitext: str, field: str, unit_kind: str) -> float | None:
+    """Parse weight (kg) or height (cm) from Wikipedia cyclist infoboxes.
+
+    Handles {{convert|66|kg|...}}, {{cvt|1.76|m|...}}, plain '66 kg', '66&nbsp;kg',
+    '66{{nbsp}}kg', and imperial-first '146 lb (66 kg)' / '5 ft 9 in (1.76 m)'.
+    """
+    m = re.search(rf"^\s*\|\s*{field}\s*=\s*([^\n]+)", wikitext, flags=re.IGNORECASE | re.MULTILINE)
     if not m:
         return None
-    val = m.group(1)
-    # Handle {{convert|66|kg|...}} or "66 kg" or "1.76 m" or "176 cm"
-    c = re.search(rf"(\d+(?:\.\d+)?)\s*(?:\|\s*)?{unit_pattern}", val, flags=re.IGNORECASE)
-    if c:
-        return float(c.group(1))
+    line = m.group(1)
+    # Strip wiki comments & ref tags
+    line = re.sub(r"<!--.*?-->", "", line)
+    line = re.sub(r"<ref[^>]*>.*?</ref>", "", line, flags=re.IGNORECASE)
+    line = re.sub(r"<ref[^/>]*/>", "", line, flags=re.IGNORECASE)
+    # Normalize nbsp templates & HTML entities
+    line = line.replace("&nbsp;", " ").replace("{{nbsp}}", " ").replace("\u00a0", " ")
+
+    if unit_kind == "kg":
+        # 1. {{convert|66|kg|...}} or {{cvt|66|kg|...}}
+        c = re.search(r"\{\{\s*(?:convert|cvt)\s*\|\s*(\d+(?:\.\d+)?)\s*\|\s*kg\b", line, flags=re.IGNORECASE)
+        if c:
+            return float(c.group(1))
+        # 2. {{convert|145|lb|kg...}}
+        c = re.search(r"\{\{\s*(?:convert|cvt)\s*\|\s*(\d+(?:\.\d+)?)\s*\|\s*lb\b", line, flags=re.IGNORECASE)
+        if c:
+            return round(float(c.group(1)) * 0.45359237, 1)
+        # 3. Direct '66 kg' anywhere on the line (including inside parentheses)
+        c = re.search(r"(\d+(?:\.\d+)?)\s*kg\b", line, flags=re.IGNORECASE)
+        if c:
+            return float(c.group(1))
+        # 4. Direct '145 lb' fallback
+        c = re.search(r"(\d+(?:\.\d+)?)\s*lbs?\b", line, flags=re.IGNORECASE)
+        if c:
+            return round(float(c.group(1)) * 0.45359237, 1)
+        return None
+
+    if unit_kind == "cm":
+        # 1. {{convert|1.76|m|...}} or {{convert|176|cm|...}}
+        c = re.search(r"\{\{\s*(?:convert|cvt)\s*\|\s*(\d+(?:\.\d+)?)\s*\|\s*m\b", line, flags=re.IGNORECASE)
+        if c:
+            return round(float(c.group(1)) * 100.0)
+        c = re.search(r"\{\{\s*(?:convert|cvt)\s*\|\s*(\d+(?:\.\d+)?)\s*\|\s*cm\b", line, flags=re.IGNORECASE)
+        if c:
+            return round(float(c.group(1)))
+        # 2. {{convert|5|ft|9|in|...}}
+        c = re.search(r"\{\{\s*(?:convert|cvt)\s*\|\s*(\d+)\s*\|\s*ft\s*\|\s*(\d+(?:\.\d+)?)\s*\|\s*in\b", line, flags=re.IGNORECASE)
+        if c:
+            return round((int(c.group(1)) * 12 + float(c.group(2))) * 2.54)
+        # 3. Direct '1.76 m' or '176 cm'
+        c = re.search(r"(\d+(?:\.\d+)?)\s*cm\b", line, flags=re.IGNORECASE)
+        if c:
+            return round(float(c.group(1)))
+        c = re.search(r"(\d\.\d{1,2})\s*m\b", line, flags=re.IGNORECASE)
+        if c:
+            return round(float(c.group(1)) * 100.0)
+        return None
+
     return None
 
 
@@ -348,10 +424,7 @@ def enrich_from_wikipedia(names: list[str]) -> dict[str, dict[str, Any]]:
                 continue
 
             weight_kg = _parse_infobox_metric(wikitext, "weight", "kg")
-            height_m = _parse_infobox_metric(wikitext, "height", "m\\b")
             height_cm = _parse_infobox_metric(wikitext, "height", "cm")
-            if height_cm is None and height_m is not None and 1.4 <= height_m <= 2.2:
-                height_cm = round(height_m * 100)
             if weight_kg is not None and not (45 <= weight_kg <= 105):
                 weight_kg = None
             if height_cm is not None and not (150 <= height_cm <= 210):
@@ -370,6 +443,67 @@ def enrich_from_wikipedia(names: list[str]) -> dict[str, dict[str, Any]]:
                 enriched[req_name] = pages_by_title[t]
 
         time.sleep(0.15)
+
+    # Second pass for multi-surname riders (e.g. "Jonas Vingegaard Hansen" -> "Jonas Vingegaard")
+    fallback_map: dict[str, str] = {}
+    for full in names:
+        if full in enriched:
+            continue
+        parts = full.split()
+        if len(parts) >= 3:
+            short = f"{parts[0]} {parts[1]}"
+            fallback_map[short] = full
+    if fallback_map:
+        short_list = list(fallback_map.keys())
+        for i in range(0, len(short_list), batch_size):
+            batch = short_list[i : i + batch_size]
+            params = {
+                "action": "query",
+                "titles": "|".join(batch),
+                "prop": "pageimages|revisions",
+                "pithumbsize": 240,
+                "rvprop": "content",
+                "rvslots": "main",
+                "rvsection": 0,
+                "redirects": 1,
+                "format": "json",
+                "formatversion": 2,
+            }
+            try:
+                data = _http_get_json(f"{WIKIPEDIA_API}?{urllib.parse.urlencode(params)}", timeout=25)
+            except Exception:
+                continue
+            query = data.get("query") or {}
+            alias_to_canonical = {}
+            for norm in query.get("normalized") or []:
+                alias_to_canonical[norm["from"]] = norm["to"]
+            for redir in query.get("redirects") or []:
+                alias_to_canonical[redir["from"]] = redir["to"]
+            pages_by_title = {}
+            for page in query.get("pages") or []:
+                if page.get("missing"):
+                    continue
+                revs = page.get("revisions") or []
+                wikitext = (revs[0].get("slots", {}).get("main", {}) or {}).get("content", "") if revs else ""
+                if wikitext and not any(
+                    kw in wikitext.lower()
+                    for kw in ("cyclist", "cycling", "worldtour", "proteam", "uci", "pro cycling", "bicycle")
+                ):
+                    continue
+                w = _parse_infobox_metric(wikitext, "weight", "kg")
+                h = _parse_infobox_metric(wikitext, "height", "cm")
+                pages_by_title[page["title"]] = {
+                    "photoUrl": (page.get("thumbnail") or {}).get("source"),
+                    "weightKg": round(w, 1) if w is not None and 45 <= w <= 105 else None,
+                    "heightCm": int(round(h)) if h is not None and 150 <= h <= 210 else None,
+                }
+            for short_name in batch:
+                t = alias_to_canonical.get(short_name, short_name)
+                t = alias_to_canonical.get(t, t)
+                if t in pages_by_title:
+                    enriched[fallback_map[short_name]] = pages_by_title[t]
+            time.sleep(0.15)
+
     return enriched
 
 

@@ -4,7 +4,9 @@ import type {
   League,
   LeagueSnapshot,
   LeagueTeam,
+  OnlineMember,
   Rider,
+  RiderInjuryStatus,
   UserProfile,
 } from '../../types/domain';
 import { getSnakeTurn } from '../snakeDraft';
@@ -26,8 +28,9 @@ interface DemoStoreState {
   nextPickId: number;
 }
 
-const STORAGE_KEY = 'peloton-draft:demo-store:v2';
+const STORAGE_KEY = 'peloton-draft:demo-store:v3';
 const CHANNEL_NAME = 'peloton-draft:demo-sync';
+const PRESENCE_CHANNEL_NAME = 'peloton-draft:demo-presence';
 
 function randomId(prefix: string): string {
   const bytes = new Uint8Array(6);
@@ -83,6 +86,7 @@ function buildInitialDemoState(): DemoStoreState {
     commissionerId: u1.id,
     rosterSize: 30,
     poolScope: 'wt_only',
+    visibility: 'private',
     status: 'active',
     currentPickNumber: 121,
     pickTimerSeconds: 90,
@@ -139,6 +143,7 @@ function buildInitialDemoState(): DemoStoreState {
     commissionerId: u1.id,
     rosterSize: 30,
     poolScope: 'wt_only',
+    visibility: 'private',
     status: 'drafting',
     currentPickNumber: 5,
     pickTimerSeconds: 90,
@@ -328,6 +333,11 @@ export class LocalDemoBackend implements PelotonBackend {
     return loadStaticRiderCatalog();
   }
 
+  async getRiderInjuryStatuses(): Promise<RiderInjuryStatus[]> {
+    // Returns empty honestly until real 2027 injury reports are synced into Supabase
+    return [];
+  }
+
   private requireUser(state: DemoStoreState): DemoAccount {
     const acc = state.accounts.find((a) => a.id === state.currentUserId);
     if (!acc) throw new Error('Please sign in first.');
@@ -344,6 +354,14 @@ export class LocalDemoBackend implements PelotonBackend {
       (l) => l.commissionerId === user.id || myLeagueIds.has(l.id),
     );
     return matching.map((l) => this.buildSnapshot(state, l, user.id));
+  }
+
+  async listPublicLobbyLeagues(): Promise<LeagueSnapshot[]> {
+    const state = this.readState();
+    const user = this.requireUser(state);
+    return state.leagues
+      .filter((l) => l.visibility === 'public' && l.status === 'lobby')
+      .map((l) => this.buildSnapshot(state, l, user.id));
   }
 
   async getLeagueSnapshot(leagueId: string): Promise<LeagueSnapshot> {
@@ -382,6 +400,7 @@ export class LocalDemoBackend implements PelotonBackend {
       commissionerId: user.id,
       rosterSize: Math.min(30, Math.max(5, input.rosterSize)),
       poolScope: 'wt_only',
+      visibility: input.visibility,
       status: 'lobby',
       currentPickNumber: 1,
       pickTimerSeconds: input.pickTimerSeconds,
@@ -429,6 +448,52 @@ export class LocalDemoBackend implements PelotonBackend {
     });
     this.writeState(state, league.id);
     return league;
+  }
+
+  async joinPublicLeague(leagueId: string, teamName: string): Promise<League> {
+    const state = this.readState();
+    const league = state.leagues.find((l) => l.id === leagueId);
+    if (!league) throw new Error('League not found.');
+    if (league.visibility !== 'public') {
+      throw new Error('This league is private and requires an invite code.');
+    }
+    return this.joinLeagueByCode(league.inviteCode, teamName);
+  }
+
+  async deleteLeague(leagueId: string): Promise<void> {
+    const state = this.readState();
+    const user = this.requireUser(state);
+    const league = state.leagues.find((l) => l.id === leagueId);
+    if (!league) throw new Error('League not found.');
+    if (league.commissionerId !== user.id) {
+      throw new Error('Only the commissioner can delete this league.');
+    }
+    const teamIds = new Set(state.teams.filter((t) => t.leagueId === leagueId).map((t) => t.id));
+    state.leagues = state.leagues.filter((l) => l.id !== leagueId);
+    state.teams = state.teams.filter((t) => t.leagueId !== leagueId);
+    state.picks = state.picks.filter((p) => p.leagueId !== leagueId);
+    for (const tid of teamIds) delete state.queues[tid];
+    this.writeState(state, leagueId);
+  }
+
+  async leaveLeague(leagueId: string): Promise<void> {
+    const state = this.readState();
+    const user = this.requireUser(state);
+    const league = state.leagues.find((l) => l.id === leagueId);
+    if (!league) throw new Error('League not found.');
+    if (league.status !== 'lobby') {
+      throw new Error('Cannot leave a league after the draft has started.');
+    }
+    if (league.commissionerId === user.id) {
+      throw new Error('Commissioner must delete the league instead of leaving.');
+    }
+    state.teams = state.teams.filter((t) => !(t.leagueId === leagueId && t.userId === user.id));
+    // Re-number slots cleanly
+    let slot = 1;
+    state.teams = state.teams.map((t) =>
+      t.leagueId === leagueId ? { ...t, draftSlot: slot++ } : t,
+    );
+    this.writeState(state, leagueId);
   }
 
   async renameMyTeam(teamId: string, newName: string): Promise<void> {
@@ -588,6 +653,75 @@ export class LocalDemoBackend implements PelotonBackend {
     this.leagueListeners.set(leagueId, set);
     return () => {
       set.delete(onUpdate);
+    };
+  }
+
+  subscribeToPresence(
+    leagueId: string,
+    user: UserProfile,
+    onPresenceChange: (members: OnlineMember[]) => void,
+  ): () => void {
+    const activeMap = new Map<string, OnlineMember>();
+    const putSelf = () => {
+      activeMap.set(user.id, {
+        userId: user.id,
+        displayName: user.displayName,
+        lastSeenAt: new Date().toISOString(),
+      });
+    };
+    const emit = () => {
+      const cutoff = Date.now() - 12_000;
+      for (const [uid, m] of activeMap.entries()) {
+        if (uid !== user.id && new Date(m.lastSeenAt).getTime() < cutoff) {
+          activeMap.delete(uid);
+        }
+      }
+      putSelf();
+      onPresenceChange(Array.from(activeMap.values()));
+    };
+
+    emit();
+    if (typeof BroadcastChannel === 'undefined') {
+      return () => {};
+    }
+
+    const ch = new BroadcastChannel(PRESENCE_CHANNEL_NAME);
+    const ping = () => {
+      ch.postMessage({
+        type: 'heartbeat',
+        leagueId,
+        userId: user.id,
+        displayName: user.displayName,
+        ts: new Date().toISOString(),
+      });
+    };
+
+    ch.onmessage = (ev: MessageEvent<{ type?: string; leagueId?: string; userId?: string; displayName?: string; ts?: string }>) => {
+      const msg = ev.data;
+      if (!msg || msg.leagueId !== leagueId || !msg.userId) return;
+      if (msg.type === 'leave') {
+        activeMap.delete(msg.userId);
+        emit();
+      } else if (msg.type === 'heartbeat') {
+        activeMap.set(msg.userId, {
+          userId: msg.userId,
+          displayName: msg.displayName ?? 'Manager',
+          lastSeenAt: msg.ts ?? new Date().toISOString(),
+        });
+        emit();
+      }
+    };
+
+    ping();
+    const interval = window.setInterval(() => {
+      ping();
+      emit();
+    }, 4000);
+
+    return () => {
+      window.clearInterval(interval);
+      ch.postMessage({ type: 'leave', leagueId, userId: user.id });
+      ch.close();
     };
   }
 

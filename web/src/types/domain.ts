@@ -93,6 +93,23 @@ export const RiderCatalogSchema = z.object({
 export type RiderCatalog = z.infer<typeof RiderCatalogSchema>;
 
 export type LeagueStatus = 'lobby' | 'drafting' | 'active' | 'completed';
+export type LeagueVisibility = 'private' | 'public';
+
+export interface OnlineMember {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly lastSeenAt: string;
+}
+
+export interface RiderInjuryStatus {
+  readonly riderId: number;
+  readonly status: 'active' | 'injured' | 'sick' | 'dns';
+  readonly headline: string;
+  readonly expectedReturn: string | null;
+  readonly sourceName: string | null;
+  readonly sourceUrl: string | null;
+  readonly reportedAt: string;
+}
 
 export interface UserProfile {
   readonly id: string;
@@ -109,6 +126,7 @@ export interface League {
   readonly commissionerId: string;
   readonly rosterSize: number;
   readonly poolScope: 'wt_only';
+  readonly visibility: LeagueVisibility;
   readonly status: LeagueStatus;
   readonly currentPickNumber: number;
   readonly pickTimerSeconds: number | null;
@@ -148,4 +166,5 @@ export interface CreateLeagueInput {
   readonly seasonYear: number;
   readonly rosterSize: number;
   readonly pickTimerSeconds: number | null;
+  readonly visibility: LeagueVisibility;
 }

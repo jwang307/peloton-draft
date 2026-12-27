@@ -31,6 +31,7 @@ import { RiderAvatar } from '../components/RiderAvatar';
 import {
   RIDER_TYPES,
   type LeagueSnapshot,
+  type OnlineMember,
   type Rider,
   type RiderType,
 } from '../types/domain';
@@ -43,6 +44,7 @@ export function DraftRoomPage() {
   const navigate = useNavigate();
 
   const [snapshot, setSnapshot] = useState<LeagueSnapshot | null>(null);
+  const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,6 +80,11 @@ export function DraftRoomPage() {
       void refresh();
     });
   }, [leagueId, refresh]);
+
+  useEffect(() => {
+    if (!leagueId || !user) return;
+    return backend.subscribeToPresence(leagueId, user, setOnlineMembers);
+  }, [leagueId, user]);
 
   // Live timer countdown tick
   useEffect(() => {
@@ -272,7 +279,9 @@ export function DraftRoomPage() {
             <ArrowLeft className="h-3.5 w-3.5" /> Leagues
           </Link>
           <span className="text-stone-300">/</span>
-          <h1 className="font-editorial text-2xl sm:text-3xl text-[#141413]">{league.name}</h1>
+          <h1 className="font-editorial text-2xl sm:text-3xl font-medium text-[#141413]">
+            {league.name}
+          </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -426,6 +435,33 @@ export function DraftRoomPage() {
                       {turn.team?.teamName ?? `Slot ${turn.draftSlot}`}
                     </div>
                   </div>
+                );
+              })}
+            </div>
+            {/* Active Managers Presence Strip */}
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#F0EEE9] pt-3">
+              <span className="text-[11px] font-medium text-[#6B6860] mr-1">
+                Active ({teams.filter((t) => onlineMembers.some((m) => m.userId === t.userId)).length}/{teams.length}):
+              </span>
+              {teams.map((t) => {
+                const isOnline = onlineMembers.some((m) => m.userId === t.userId);
+                const isOnClock = currentTurn?.team?.id === t.id;
+                return (
+                  <span
+                    key={t.id}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] ${
+                      isOnClock
+                        ? 'border-amber-300 bg-amber-50 font-medium text-amber-950'
+                        : 'border-[#E7E5E0] bg-[#FAF9F6] text-[#6B6860]'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isOnline ? 'bg-emerald-500' : 'bg-stone-300'
+                      }`}
+                    />
+                    <span>{t.managerName}</span>
+                  </span>
                 );
               })}
             </div>

@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Clock, Copy, Play, Shuffle, UserPlus } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  Clock,
+  Copy,
+  Globe,
+  Lock,
+  Play,
+  Shuffle,
+  Trash2,
+  UserPlus,
+} from 'lucide-react';
 import { backend } from '../lib/api';
 import { useApp } from '../contexts/AppContext';
-import type { LeagueSnapshot } from '../types/domain';
+import type { LeagueSnapshot, OnlineMember } from '../types/domain';
 
 export function LeagueLobbyPage() {
   const { leagueId } = useParams<{ leagueId: string }>();
@@ -11,6 +22,7 @@ export function LeagueLobbyPage() {
   const navigate = useNavigate();
 
   const [snapshot, setSnapshot] = useState<LeagueSnapshot | null>(null);
+  const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -43,6 +55,11 @@ export function LeagueLobbyPage() {
       void refresh();
     });
   }, [leagueId, refresh]);
+
+  useEffect(() => {
+    if (!leagueId || !user) return;
+    return backend.subscribeToPresence(leagueId, user, setOnlineMembers);
+  }, [leagueId, user]);
 
   async function handleCopyCode() {
     if (!snapshot) return;
@@ -79,6 +96,30 @@ export function LeagueLobbyPage() {
     }
   }
 
+  async function handleDeleteLeague() {
+    if (!leagueId) return;
+    setBusy(true);
+    try {
+      await backend.deleteLeague(leagueId);
+      navigate('/leagues');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete league');
+      setBusy(false);
+    }
+  }
+
+  async function handleLeaveLeague() {
+    if (!leagueId) return;
+    setBusy(true);
+    try {
+      await backend.leaveLeague(leagueId);
+      navigate('/leagues');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not leave league');
+      setBusy(false);
+    }
+  }
+
   async function handleAddDemoManager(e: FormEvent) {
     e.preventDefault();
     if (!leagueId || !backend.addDemoManagerToLeague) return;
@@ -110,6 +151,8 @@ export function LeagueLobbyPage() {
 
   const { league, teams } = snapshot;
   const isCommissioner = user?.id === league.commissionerId;
+  const onlineUserIds = new Set(onlineMembers.map((m) => m.userId));
+  const onlineTeamCount = teams.filter((t) => onlineUserIds.has(t.userId)).length;
 
   return (
     <div className="space-y-6">
@@ -122,17 +165,29 @@ export function LeagueLobbyPage() {
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs text-[#6B6860]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B6860]">
             <span>{league.seasonYear} WorldTour</span>
             <span>·</span>
             <span>{league.rosterSize} riders</span>
+            <span>·</span>
+            <span className="inline-flex items-center gap-1">
+              {league.visibility === 'public' ? (
+                <>
+                  <Globe className="h-3 w-3" /> Public
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3 w-3" /> Private
+                </>
+              )}
+            </span>
             <span>·</span>
             <span className="inline-flex items-center gap-1">
               <Clock className="h-3 w-3" />
               {league.pickTimerSeconds ? `${league.pickTimerSeconds}s clock` : 'Async'}
             </span>
           </div>
-          <h1 className="mt-1 font-editorial text-4xl tracking-tight text-[#141413]">
+          <h1 className="mt-1 font-editorial text-3xl sm:text-4xl font-medium text-[#141413]">
             {league.name}
           </h1>
         </div>
@@ -164,9 +219,16 @@ export function LeagueLobbyPage() {
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7 rounded-2xl border border-[#E7E5E0] bg-white p-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xs font-medium uppercase tracking-wider text-[#6B6860]">
-              Draft order ({teams.length})
-            </h2>
+            <div className="flex items-center gap-3">
+              <h2 className="text-xs font-medium uppercase tracking-wider text-[#6B6860]">
+                Draft order ({teams.length})
+              </h2>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {onlineTeamCount}/{teams.length} active
+              </span>
+            </div>
+
             {isCommissioner && teams.length >= 2 && (
               <button
                 type="button"
@@ -181,44 +243,78 @@ export function LeagueLobbyPage() {
           </div>
 
           <div className="divide-y divide-[#F0EEE9]">
-            {teams.map((t) => (
-              <div key={t.id} className="flex items-center justify-between py-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FAF9F6] border border-[#E7E5E0] font-mono-num text-xs font-semibold text-[#141413]">
-                    {t.draftSlot}
-                  </span>
-                  <div>
-                    <div className="text-sm font-medium text-[#141413]">
-                      {t.teamName}
-                      {t.userId === user?.id && (
-                        <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-[#6B6860]">
-                          You
-                        </span>
-                      )}
+            {teams.map((t) => {
+              const isOnline = onlineUserIds.has(t.userId);
+              return (
+                <div key={t.id} className="flex items-center justify-between py-3">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FAF9F6] border border-[#E7E5E0] font-mono-num text-xs font-semibold text-[#141413]">
+                      {t.draftSlot}
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2 text-sm font-medium text-[#141413]">
+                        <span>{t.teamName}</span>
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            isOnline ? 'bg-emerald-500' : 'bg-stone-300'
+                          }`}
+                          title={isOnline ? 'Online in lobby' : 'Offline'}
+                        />
+                        {t.userId === user?.id && (
+                          <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-[#6B6860]">
+                            You
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-[#6B6860]">
+                        {t.managerName} · {isOnline ? 'Online' : 'Offline'}
+                      </div>
                     </div>
-                    <div className="text-xs text-[#6B6860]">{t.managerName}</div>
                   </div>
+                  <span className="font-mono-num text-xs text-[#6B6860]">Pick #{t.draftSlot}</span>
                 </div>
-                <span className="font-mono-num text-xs text-[#6B6860]">Pick #{t.draftSlot}</span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
         <div className="lg:col-span-5 space-y-4">
-          <div className="rounded-2xl border border-[#E7E5E0] bg-white p-5 space-y-4">
+          <div className="rounded-2xl border border-[#E7E5E0] bg-white p-5 space-y-3">
             {isCommissioner ? (
-              <button
-                type="button"
-                disabled={busy || teams.length < 2}
-                onClick={() => void handleStartDraft()}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#141413] px-4 py-3 text-sm font-medium text-white hover:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-300 transition"
-              >
-                <Play className="h-4 w-4" />
-                {teams.length < 2 ? 'Need at least 2 teams' : 'Start snake draft'}
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={busy || teams.length < 2}
+                  onClick={() => void handleStartDraft()}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#141413] px-4 py-3 text-sm font-medium text-white hover:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-300 transition"
+                >
+                  <Play className="h-4 w-4" />
+                  {teams.length < 2 ? 'Need at least 2 teams' : 'Start snake draft'}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleDeleteLeague()}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 transition"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete league
+                </button>
+              </>
             ) : (
-              <p className="text-xs text-[#6B6860]">Waiting for commissioner to start the draft.</p>
+              <>
+                <p className="text-xs text-[#6B6860]">
+                  Waiting for commissioner to start the draft.
+                </p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleLeaveLeague()}
+                  className="w-full rounded-xl border border-[#E7E5E0] py-2 text-xs font-medium text-[#6B6860] hover:text-rose-700 hover:border-rose-200 transition"
+                >
+                  Leave lobby
+                </button>
+              </>
             )}
           </div>
 

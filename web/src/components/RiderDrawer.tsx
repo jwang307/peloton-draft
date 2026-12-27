@@ -1,5 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Calendar, ExternalLink, Scale, Trophy, User, X } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import {
+  Calendar,
+  ChevronDown,
+  ChevronRight,
+  ExternalLink,
+  Scale,
+  Trophy,
+  User,
+  X,
+} from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import {
   RIDER_TYPE_STYLES,
@@ -8,6 +17,7 @@ import {
   getCountryFlag,
   getTeamColor,
 } from '../lib/riderUtils';
+import type { RaceResult } from '../types/domain';
 import { RiderAvatar } from './RiderAvatar';
 
 const SPECIALTY_META = [
@@ -18,14 +28,97 @@ const SPECIALTY_META = [
   { key: 'tt', label: 'Time trial' },
 ] as const;
 
+interface AggregatedEvent {
+  readonly key: string;
+  readonly season: number;
+  readonly latestDate: string;
+  readonly raceName: string;
+  readonly raceClass: string;
+  readonly totalPoints: number;
+  readonly headlinePosition: string;
+  readonly stages: RaceResult[];
+}
+
+function aggregateResultsByEvent(results: readonly RaceResult[]): AggregatedEvent[] {
+  // First deduplicate by (season, raceName, stageLabel) defensively, then roll up per (season, raceName)
+  const stageMap = new Map<string, RaceResult>();
+  for (const r of results) {
+    const sKey = `${r.season}::${r.raceName}::${r.stageLabel}`;
+    const prev = stageMap.get(sKey);
+    if (!prev) {
+      stageMap.set(sKey, { ...r });
+    } else {
+      stageMap.set(sKey, {
+        ...prev,
+        uciPoints: prev.uciPoints + r.uciPoints,
+        raceDate: r.raceDate > prev.raceDate ? r.raceDate : prev.raceDate,
+        position: r.uciPoints > prev.uciPoints ? r.position : prev.position,
+      });
+    }
+  }
+
+  const eventMap = new Map<string, { event: AggregatedEvent; stages: RaceResult[] }>();
+  for (const stage of stageMap.values()) {
+    const eKey = `${stage.season}::${stage.raceName}`;
+    const existing = eventMap.get(eKey);
+    if (!existing) {
+      eventMap.set(eKey, {
+        event: {
+          key: eKey,
+          season: stage.season,
+          latestDate: stage.raceDate,
+          raceName: stage.raceName,
+          raceClass: stage.raceClass,
+          totalPoints: stage.uciPoints,
+          headlinePosition: stage.position,
+          stages: [],
+        },
+        stages: [stage],
+      });
+    } else {
+      existing.stages.push(stage);
+      const latestDate =
+        stage.raceDate > existing.event.latestDate ? stage.raceDate : existing.event.latestDate;
+      existing.event = {
+        ...existing.event,
+        latestDate,
+        totalPoints: existing.event.totalPoints + stage.uciPoints,
+      };
+    }
+  }
+
+  const out: AggregatedEvent[] = [];
+  for (const { event, stages } of eventMap.values()) {
+    stages.sort((a, b) => b.raceDate.localeCompare(a.raceDate) || b.uciPoints - a.uciPoints);
+    const gcRow = stages.find(
+      (s) =>
+        s.stageLabel.toLowerCase().includes('final') ||
+        s.stageLabel.toLowerCase() === 'gc' ||
+        s.stageLabel.toLowerCase() === 'one-day',
+    );
+    const topStage = stages[0];
+    out.push({
+      ...event,
+      headlinePosition: gcRow?.position ?? topStage?.position ?? '-',
+      stages,
+    });
+  }
+
+  return out.sort(
+    (a, b) => b.latestDate.localeCompare(a.latestDate) || b.totalPoints - a.totalPoints,
+  );
+}
+
 export function RiderDrawer() {
   const { inspectedRider, inspectedAction, closeRiderDrawer } = useApp();
   const [tab, setTab] = useState<'results' | 'schedule'>('results');
   const [seasonFilter, setSeasonFilter] = useState<'2026' | '2027' | 'all'>('2026');
+  const [expandedEvents, setExpandedEvents] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     setTab('results');
     setSeasonFilter('2026');
+    setExpandedEvents(new Set());
   }, [inspectedRider?.id]);
 
   useEffect(() => {
@@ -37,12 +130,22 @@ export function RiderDrawer() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [inspectedRider, closeRiderDrawer]);
 
-  const filteredResults = useMemo(() => {
+  const aggregatedEvents = useMemo(() => {
     if (!inspectedRider) return [];
-    return inspectedRider.results.filter((r) =>
+    const filtered = inspectedRider.results.filter((r) =>
       seasonFilter === 'all' ? true : String(r.season) === seasonFilter,
     );
+    return aggregateResultsByEvent(filtered);
   }, [inspectedRider, seasonFilter]);
+
+  function toggleEvent(key: string) {
+    setExpandedEvents((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   if (!inspectedRider) return null;
 
@@ -65,7 +168,7 @@ export function RiderDrawer() {
                 <span className="text-lg" title={inspectedRider.nationality}>
                   {getCountryFlag(inspectedRider.nationality)}
                 </span>
-                <h2 className="font-editorial text-3xl leading-none tracking-tight text-[#141413]">
+                <h2 className="font-editorial text-2xl font-medium leading-tight text-[#141413]">
                   {inspectedRider.fullName}
                 </h2>
               </div>
@@ -149,7 +252,7 @@ export function RiderDrawer() {
             </div>
           </div>
 
-          {/* Specialty Breakdown + Direct Verification Links */}
+          {/* Specialty Breakdown + Verification Links */}
           <section className="rounded-xl border border-[#E7E5E0] bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h3 className="text-xs font-medium text-[#6B6860]">UCI profile breakdown</h3>
@@ -208,7 +311,7 @@ export function RiderDrawer() {
                 }`}
               >
                 <Trophy className="h-3.5 w-3.5" />
-                UCI results ({inspectedRider.results.length})
+                UCI results ({aggregatedEvents.length} events)
               </button>
               <button
                 type="button"
@@ -226,24 +329,27 @@ export function RiderDrawer() {
 
             {tab === 'results' ? (
               <div className="mt-4 space-y-3">
-                <div className="flex items-center gap-1.5">
-                  {(['2026', '2027', 'all'] as const).map((yr) => (
-                    <button
-                      key={yr}
-                      type="button"
-                      onClick={() => setSeasonFilter(yr)}
-                      className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                        seasonFilter === yr
-                          ? 'bg-[#141413] text-white'
-                          : 'bg-white border border-[#E7E5E0] text-[#6B6860] hover:text-[#141413]'
-                      }`}
-                    >
-                      {yr === 'all' ? 'All' : yr}
-                    </button>
-                  ))}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {(['2026', '2027', 'all'] as const).map((yr) => (
+                      <button
+                        key={yr}
+                        type="button"
+                        onClick={() => setSeasonFilter(yr)}
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                          seasonFilter === yr
+                            ? 'bg-[#141413] text-white'
+                            : 'bg-white border border-[#E7E5E0] text-[#6B6860] hover:text-[#141413]'
+                        }`}
+                      >
+                        {yr === 'all' ? 'All' : yr}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[11px] text-[#6B6860]">Summed per race event</span>
                 </div>
 
-                {filteredResults.length === 0 ? (
+                {aggregatedEvents.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-[#D6D3CB] bg-white p-5 text-center text-xs text-[#6B6860]">
                     {seasonFilter === '2027'
                       ? 'No 2027 UCI races completed yet.'
@@ -255,43 +361,83 @@ export function RiderDrawer() {
                       <thead className="border-b border-[#E7E5E0] bg-[#FAF9F6] text-[10px] uppercase tracking-wider text-[#6B6860]">
                         <tr>
                           <th className="px-3 py-2">Date</th>
-                          <th className="px-3 py-2">Race</th>
+                          <th className="px-3 py-2">Event</th>
                           <th className="px-3 py-2 text-center">Pos</th>
                           <th className="px-3 py-2 text-right">UCI</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#F0EEE9]">
-                        {filteredResults.map((res) => {
+                        {aggregatedEvents.map((ev) => {
+                          const expandable = ev.stages.length > 1;
+                          const isExpanded = expandedEvents.has(ev.key);
                           const posBadge =
-                            res.position === '1'
+                            ev.headlinePosition === '1'
                               ? 'bg-amber-100 text-amber-900 border-amber-300'
-                              : res.position === '2'
+                              : ev.headlinePosition === '2'
                                 ? 'bg-stone-200 text-stone-800 border-stone-300'
-                                : res.position === '3'
+                                : ev.headlinePosition === '3'
                                   ? 'bg-orange-100 text-orange-900 border-orange-300'
                                   : 'bg-stone-50 text-stone-700 border-stone-200';
+
                           return (
-                            <tr key={res.externalKey} className="hover:bg-[#FAF9F6]">
-                              <td className="px-3 py-2 font-mono-num text-[11px] text-[#6B6860] whitespace-nowrap">
-                                {res.raceDate}
-                              </td>
-                              <td className="px-3 py-2">
-                                <div className="font-medium text-[#141413]">{res.raceName}</div>
-                                <div className="text-[10px] text-[#6B6860]">
-                                  {res.stageLabel} · {res.raceClass}
-                                </div>
-                              </td>
-                              <td className="px-3 py-2 text-center">
-                                <span
-                                  className={`inline-flex min-w-6 justify-center rounded border px-1.5 py-0.5 font-mono-num text-[11px] font-semibold ${posBadge}`}
-                                >
-                                  {res.position}
-                                </span>
-                              </td>
-                              <td className="px-3 py-2 text-right font-mono-num font-semibold text-[#141413]">
-                                +{formatPoints(res.uciPoints)}
-                              </td>
-                            </tr>
+                            <Fragment key={ev.key}>
+                              <tr
+                                onClick={expandable ? () => toggleEvent(ev.key) : undefined}
+                                className={`hover:bg-[#FAF9F6] ${expandable ? 'cursor-pointer' : ''}`}
+                              >
+                                <td className="px-3 py-2.5 font-mono-num text-[11px] text-[#6B6860] whitespace-nowrap">
+                                  {ev.latestDate}
+                                </td>
+                                <td className="px-3 py-2.5">
+                                  <div className="flex items-center gap-1 font-medium text-[#141413]">
+                                    {expandable &&
+                                      (isExpanded ? (
+                                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#6B6860]" />
+                                      ) : (
+                                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#6B6860]" />
+                                      ))}
+                                    <span>{ev.raceName}</span>
+                                  </div>
+                                  <div className="text-[10px] text-[#6B6860]">
+                                    {expandable
+                                      ? `${ev.stages.length} scoring stages/classifications · ${ev.raceClass}`
+                                      : `${ev.stages[0]?.stageLabel ?? 'Race'} · ${ev.raceClass}`}
+                                  </div>
+                                </td>
+                                <td className="px-3 py-2.5 text-center">
+                                  <span
+                                    className={`inline-flex min-w-6 justify-center rounded border px-1.5 py-0.5 font-mono-num text-[11px] font-semibold ${posBadge}`}
+                                  >
+                                    {ev.headlinePosition}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-2.5 text-right font-mono-num font-semibold text-[#141413]">
+                                  +{formatPoints(ev.totalPoints)}
+                                </td>
+                              </tr>
+
+                              {expandable &&
+                                isExpanded &&
+                                ev.stages.map((st) => (
+                                  <tr
+                                    key={`${ev.key}:${st.stageLabel}`}
+                                    className="bg-[#FAF9F6]/80 text-[11px]"
+                                  >
+                                    <td className="px-3 py-1.5 font-mono-num text-[#6B6860]">
+                                      {st.raceDate}
+                                    </td>
+                                    <td className="pl-7 pr-3 py-1.5 text-[#6B6860]">
+                                      {st.stageLabel}
+                                    </td>
+                                    <td className="px-3 py-1.5 text-center font-mono-num text-[#6B6860]">
+                                      {st.position}
+                                    </td>
+                                    <td className="px-3 py-1.5 text-right font-mono-num text-[#141413]">
+                                      +{formatPoints(st.uciPoints)}
+                                    </td>
+                                  </tr>
+                                ))}
+                            </Fragment>
                           );
                         })}
                       </tbody>
