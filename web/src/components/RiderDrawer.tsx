@@ -20,12 +20,16 @@ import {
 import type { RaceResult } from '../types/domain';
 import { RiderAvatar } from './RiderAvatar';
 
-const SPECIALTY_META = [
-  { key: 'gc', label: 'Stage races' },
-  { key: 'oneDay', label: 'One-day races' },
-  { key: 'climber', label: 'Climbing' },
-  { key: 'sprint', label: 'Sprint' },
-  { key: 'tt', label: 'Time trial' },
+const UCI_BREAKDOWN_PRIMARY = [
+  { key: 'stageRaces', label: 'Stage races (UCI)' },
+  { key: 'oneDayRaces', label: 'One-day races (UCI)' },
+] as const;
+
+const UCI_BREAKDOWN_TIERS = [
+  { key: 'grandTours', label: 'Grand Tours' },
+  { key: 'worldTourOneDay', label: 'WorldTour classics' },
+  { key: 'championshipsAndTt', label: 'Championships & ITT' },
+  { key: 'proSeriesAndOther', label: 'ProSeries & other' },
 ] as const;
 
 interface AggregatedEvent {
@@ -252,10 +256,12 @@ export function RiderDrawer() {
             </div>
           </div>
 
-          {/* Specialty Breakdown + Verification Links */}
+          {/* Official UCI Points Breakdown + Verification Links */}
           <section className="rounded-xl border border-[#E7E5E0] bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h3 className="text-xs font-medium text-[#6B6860]">UCI profile breakdown</h3>
+              <h3 className="text-xs font-medium text-[#6B6860]">
+                Official 2026 UCI points breakdown
+              </h3>
               <div className="flex items-center gap-3">
                 {inspectedRider.uciProfileUrl && (
                   <a
@@ -277,25 +283,66 @@ export function RiderDrawer() {
                 </a>
               </div>
             </div>
-            <div className="space-y-2">
-              {SPECIALTY_META.map(({ key, label }) => {
-                const score = inspectedRider.specialtyScores[key];
-                return (
-                  <div key={key} className="flex items-center gap-3">
-                    <span className="w-28 text-xs text-[#6B6860]">{label}</span>
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100">
-                      <div
-                        className="h-full rounded-full bg-[#141413]"
-                        style={{ width: `${Math.min(100, Math.max(4, score))}%` }}
-                      />
-                    </div>
-                    <span className="w-7 text-right font-mono-num text-xs text-[#141413]">
-                      {score}
-                    </span>
+
+            {inspectedRider.uciBreakdown ? (
+              <div className="space-y-3">
+                {/* Official UCI Stage Race (#236) vs One-Day (#237) split */}
+                <div className="space-y-2">
+                  {UCI_BREAKDOWN_PRIMARY.map(({ key, label }) => {
+                    const pts = inspectedRider.uciBreakdown![key];
+                    const total = Math.max(
+                      1,
+                      inspectedRider.uciBreakdown!.stageRaces +
+                        inspectedRider.uciBreakdown!.oneDayRaces,
+                    );
+                    const pct = Math.round((pts / total) * 100);
+                    return (
+                      <div key={key} className="flex items-center gap-3">
+                        <span className="w-36 text-xs text-[#6B6860]">{label}</span>
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-stone-100">
+                          <div
+                            className="h-full rounded-full bg-[#141413]"
+                            style={{ width: `${pts > 0 ? Math.max(3, pct) : 0}%` }}
+                          />
+                        </div>
+                        <span className="w-20 text-right font-mono-num text-xs font-medium text-[#141413]">
+                          {formatPoints(pts)} pts
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Competition tier breakdown when race-by-race results are synced */}
+                {inspectedRider.results.some((r) => r.season === 2026) && (
+                  <div className="border-t border-[#F0EEE9] pt-3 space-y-2">
+                    {UCI_BREAKDOWN_TIERS.map(({ key, label }) => {
+                      const pts = inspectedRider.uciBreakdown![key];
+                      const denom = Math.max(1, inspectedRider.uciPointsPrevSeason);
+                      const pct = Math.min(100, Math.round((pts / denom) * 100));
+                      return (
+                        <div key={key} className="flex items-center gap-3">
+                          <span className="w-36 text-[11px] text-[#6B6860]">{label}</span>
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100">
+                            <div
+                              className="h-full rounded-full bg-stone-500"
+                              style={{ width: `${pts > 0 ? Math.max(2, pct) : 0}%` }}
+                            />
+                          </div>
+                          <span className="w-20 text-right font-mono-num text-[11px] text-[#6B6860]">
+                            {formatPoints(pts)} pts
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
-            </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-[#6B6860]">
+                Official UCI discipline breakdown will populate on the next sync.
+              </p>
+            )}
           </section>
 
           {/* Tabs: Results vs Upcoming Schedule */}

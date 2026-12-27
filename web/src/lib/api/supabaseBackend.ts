@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   RiderTypeSchema,
   SpecialtyScoresSchema,
+  UciBreakdownSchema,
   type CreateLeagueInput,
   type DraftPick,
   type League,
@@ -220,6 +221,7 @@ export class SupabaseBackend implements PelotonBackend {
       const id = Number(row.id);
       const parsedType = RiderTypeSchema.safeParse(row.rider_type);
       const parsedSpec = SpecialtyScoresSchema.safeParse(row.specialty_scores);
+      const parsedBreakdown = UciBreakdownSchema.safeParse(row.specialty_scores);
       return {
         id,
         pcsSlug: String(row.pcs_slug),
@@ -233,9 +235,10 @@ export class SupabaseBackend implements PelotonBackend {
         heightCm: row.height_cm !== null ? Number(row.height_cm) : null,
         photoUrl: row.photo_url ? String(row.photo_url) : null,
         riderType: parsedType.success ? parsedType.data : 'All-Rounder',
+        uciBreakdown: parsedBreakdown.success ? parsedBreakdown.data : undefined,
         specialtyScores: parsedSpec.success
           ? parsedSpec.data
-          : { oneDay: 50, gc: 50, tt: 50, sprint: 50, climber: 50 },
+          : { oneDay: 0, gc: 0, tt: 0, sprint: 0, climber: 0 },
         uciPointsCurrentSeason: Number(row.uci_points_current_season ?? 0),
         uciPointsPrevSeason: Number(row.uci_points_prev_season ?? 0),
         uciRank: row.uci_rank !== null ? Number(row.uci_rank) : null,

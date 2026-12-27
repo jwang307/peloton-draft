@@ -62,7 +62,7 @@ def push_payload_to_supabase(payload: dict) -> None:
             "height_cm": r.get("heightCm"),
             "photo_url": r.get("photoUrl"),
             "rider_type": r["riderType"],
-            "specialty_scores": r["specialtyScores"],
+            "specialty_scores": r.get("uciBreakdown") or r["specialtyScores"],
             "uci_points_current_season": r["uciPointsCurrentSeason"],
             "uci_points_prev_season": r["uciPointsPrevSeason"],
             "uci_rank": r.get("uciRank"),

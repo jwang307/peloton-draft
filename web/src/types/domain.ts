@@ -13,6 +13,16 @@ export const RIDER_TYPES = [
 export const RiderTypeSchema = z.enum(RIDER_TYPES);
 export type RiderType = z.infer<typeof RiderTypeSchema>;
 
+export const UciBreakdownSchema = z.object({
+  stageRaces: z.number().int().nonnegative(),
+  oneDayRaces: z.number().int().nonnegative(),
+  grandTours: z.number().int().nonnegative(),
+  worldTourOneDay: z.number().int().nonnegative(),
+  championshipsAndTt: z.number().int().nonnegative(),
+  proSeriesAndOther: z.number().int().nonnegative(),
+});
+export type UciBreakdown = z.infer<typeof UciBreakdownSchema>;
+
 export const SpecialtyScoresSchema = z.object({
   oneDay: z.number().int().min(0).max(100),
   gc: z.number().int().min(0).max(100),
@@ -64,6 +74,7 @@ export const RiderSchema = z.object({
   heightCm: z.number().int().nullable(),
   photoUrl: z.string().nullable(),
   riderType: RiderTypeSchema,
+  uciBreakdown: UciBreakdownSchema.optional(),
   specialtyScores: SpecialtyScoresSchema,
   uciPointsCurrentSeason: z.number().int().nonnegative(),
   uciPointsPrevSeason: z.number().int().nonnegative(),

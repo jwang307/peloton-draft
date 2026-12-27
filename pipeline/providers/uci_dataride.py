@@ -434,6 +434,7 @@ def enrich_from_wikipedia(names: list[str]) -> dict[str, dict[str, Any]]:
                 "photoUrl": thumb,
                 "weightKg": round(weight_kg, 1) if weight_kg is not None else None,
                 "heightCm": int(round(height_cm)) if height_cm is not None else None,
+                "riderType": _parse_wiki_rider_type(wikitext),
             }
 
         for req_name in batch:
@@ -496,6 +497,7 @@ def enrich_from_wikipedia(names: list[str]) -> dict[str, dict[str, Any]]:
                     "photoUrl": (page.get("thumbnail") or {}).get("source"),
                     "weightKg": round(w, 1) if w is not None and 45 <= w <= 105 else None,
                     "heightCm": int(round(h)) if h is not None and 150 <= h <= 210 else None,
+                    "riderType": _parse_wiki_rider_type(wikitext),
                 }
             for short_name in batch:
                 t = alias_to_canonical.get(short_name, short_name)
@@ -507,82 +509,88 @@ def enrich_from_wikipedia(names: list[str]) -> dict[str, dict[str, Any]]:
     return enriched
 
 
-def classify_rider_type(
+def _parse_wiki_rider_type(wikitext: str) -> str | None:
+    """Extract human-curated rider type from Wikipedia cyclist infobox (`rider_type` / `role`)."""
+    raw_chunks: list[str] = []
+    for field in ("rider_type", "role"):
+        m = re.search(rf"^\s*\|\s*{field}\s*=\s*([^\n]+)", wikitext, flags=re.IGNORECASE | re.MULTILINE)
+        if m:
+            raw_chunks.append(m.group(1).lower())
+    blob = " ".join(raw_chunks)
+    if not blob.strip():
+        return None
+
+    # Order prioritizes most specific discipline before generic all-rounder
+    if "sprinter" in blob:
+        return "Sprinter"
+    if "time trial" in blob or "rouleur" in blob:
+        if "grand tour" in blob or "general classification" in blob or "all-rounder" in blob:
+            return "GC"
+        return "Time Trialist"
+    if "grand tour" in blob or "general classification" in blob or "stage race" in blob:
+        return "GC"
+    if "puncheur" in blob:
+        return "Puncheur"
+    if "climber" in blob or "climbing" in blob:
+        return "Climber"
+    if "classic" in blob or "cobble" in blob or "one-day" in blob:
+        return "Classics"
+    if "all-rounder" in blob or "all rounder" in blob:
+        return "All-Rounder"
+    return None
+
+
+def compute_uci_breakdown_and_type(
     one_day_pts: float,
     stage_race_pts: float,
-    weight_kg: float | None,
+    wiki_rider_type: str | None,
     results: list[dict[str, Any]],
 ) -> tuple[str, dict[str, int]]:
-    """Derive a grounded rider type & specialty scores from real official UCI points + results."""
-    total = one_day_pts + stage_race_pts
-    # Inspect real UCI race results for TT / Sprint / Climber signals
-    tt_pts = sum(
-        r["uciPoints"]
-        for r in results
-        if any(k in (r["stageLabel"] + " " + r["raceName"]).lower() for k in ("itt", "time trial", "chrono", "prologue"))
-    )
-    gc_pts = sum(r["uciPoints"] for r in results if r["stageLabel"] == "GC")
-    stage_pts = sum(r["uciPoints"] for r in results if "stage" in r["stageLabel"].lower())
+    """Build 100% verifiable official UCI points breakdown (no guessed Sprint/Climb numbers)."""
+    stage_official = int(round(stage_race_pts))
+    oneday_official = int(round(one_day_pts))
 
-    one_day_ratio = (one_day_pts / total) if total > 0 else 0.5
-    stage_ratio = (stage_race_pts / total) if total > 0 else 0.5
+    grand_tours = 0
+    wt_one_day = 0
+    championships_tt = 0
+    pro_and_other = 0
 
-    # Normalized 0..100 display bars grounded in actual UCI ranking output
-    max_ref = max(total, 1.0)
-    one_day_score = min(100, int(round((one_day_pts / max(max_ref * 0.75, 400)) * 100)))
-    gc_score = min(100, int(round((stage_race_pts / max(max_ref * 0.75, 400)) * 100)))
-    tt_score = min(100, int(round((tt_pts / max(max_ref * 0.25, 120)) * 100)))
-    climber_score = min(
-        100,
-        int(
-            round(
-                gc_score * (1.05 if weight_kg and weight_kg <= 64 else 0.85)
-            )
-        ),
-    )
-    sprint_score = min(
-        100,
-        int(
-            round(
-                (stage_pts / max(max_ref * 0.45, 200)) * 100
-                if (weight_kg is None or weight_kg >= 68)
-                else 25
-            )
-        ),
-    )
+    for r in results:
+        if r["season"] != 2026:
+            continue
+        pts = int(r["uciPoints"])
+        cls = r["raceClass"].upper()
+        name_low = (r["raceName"] + " " + r["stageLabel"]).lower()
+        if any(gt in name_low for gt in ("tour de france", "giro d'italia", "vuelta ciclista a españa", "vuelta a españa")):
+            grand_tours += pts
+        elif cls in ("CM", "CC", "CN", "WC", "JO") or "championship" in name_low or "time trial" in name_low or "itt" in name_low:
+            championships_tt += pts
+        elif cls == "1.UWT":
+            wt_one_day += pts
+        elif cls != "2.UWT":
+            pro_and_other += pts
 
-    if total < 40:
-        rider_type = "All-Rounder"
-    elif tt_pts >= total * 0.30 and tt_pts >= 250:
-        rider_type = "Time Trialist"
-    elif stage_ratio >= 0.62:
-        if weight_kg is not None and weight_kg <= 63 and gc_pts < stage_pts:
-            rider_type = "Climber"
-        elif weight_kg is not None and weight_kg >= 73 and gc_pts < stage_pts:
-            rider_type = "Sprinter"
-        else:
-            rider_type = "GC"
-    elif one_day_ratio >= 0.62:
-        if weight_kg is not None and weight_kg >= 74 and stage_pts >= 150:
-            rider_type = "Sprinter"
-        elif weight_kg is not None and weight_kg <= 66:
-            rider_type = "Puncheur"
-        else:
-            rider_type = "Classics"
+    # Determine rider type: prefer curated Wikipedia infobox rider_type, fallback to official UCI split
+    if wiki_rider_type:
+        rider_type = wiki_rider_type
     else:
-        if weight_kg is not None and weight_kg >= 74 and stage_pts >= gc_pts and stage_pts >= 150:
-            rider_type = "Sprinter"
-        elif gc_pts >= 300:
+        total = one_day_pts + stage_race_pts
+        if total < 40:
+            rider_type = "All-Rounder"
+        elif stage_race_pts >= total * 0.65:
             rider_type = "GC"
+        elif one_day_pts >= total * 0.65:
+            rider_type = "Classics"
         else:
             rider_type = "All-Rounder"
 
     return rider_type, {
-        "oneDay": max(5, one_day_score),
-        "gc": max(5, gc_score),
-        "tt": max(5, tt_score),
-        "sprint": max(5, sprint_score),
-        "climber": max(5, climber_score),
+        "stageRaces": stage_official,
+        "oneDayRaces": oneday_official,
+        "grandTours": grand_tours,
+        "worldTourOneDay": wt_one_day,
+        "championshipsAndTt": championships_tt,
+        "proSeriesAndOther": pro_and_other,
     }
 
 
@@ -714,8 +722,8 @@ def build_verified_worldtour_catalog(
 
         one_day_pts = oneday_by_uci.get(uci_id, 0.0)
         stage_race_pts = stage_by_uci.get(uci_id, 0.0)
-        rider_type, spec_scores = classify_rider_type(
-            one_day_pts, stage_race_pts, weight_kg, rider_results
+        rider_type, uci_breakdown = compute_uci_breakdown_and_type(
+            one_day_pts, stage_race_pts, wiki.get("riderType"), rider_results
         )
 
         # Direct official UCI DataRide verification link for this rider
@@ -749,7 +757,14 @@ def build_verified_worldtour_catalog(
                 "heightCm": height_cm,
                 "photoUrl": photo_url,
                 "riderType": rider_type,
-                "specialtyScores": spec_scores,
+                "uciBreakdown": uci_breakdown,
+                "specialtyScores": {
+                    "oneDay": min(100, int(round(oneday_by_uci.get(uci_id, 0.0) / 50))) if False else 0,
+                    "gc": 0,
+                    "tt": 0,
+                    "sprint": 0,
+                    "climber": 0,
+                },
                 "uciPointsCurrentSeason": curr_2027_points,
                 "uciPointsPrevSeason": prev_uci_points,
                 "uciRank": int(row.get("Rank") or idx),
