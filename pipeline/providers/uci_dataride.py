@@ -14,6 +14,7 @@ import json
 import logging
 import re
 import time
+import unicodedata
 import urllib.parse
 import urllib.request
 from typing import Any
@@ -564,6 +565,129 @@ def enrich_from_wikipedia(names: list[str]) -> dict[str, dict[str, Any]]:
             if t in pages_by_title:
                 enriched[full] = pages_by_title[t]
         time.sleep(0.15)
+
+
+    # Fourth pass: name-format variants (dropped middle names, hyphenated
+    # surnames, capitalized particles, Mc/O' casing, surname-first) plus a
+    # Wikipedia search fallback for accented titles (e.g. "Ivan Romeo" ->
+    # "Iván Romeo"). Search hits are accepted only when the accent-folded
+    # title tokens are a subset of the rider's name tokens (or vice versa)
+    # and the page carries a cyclist infobox, to avoid wrong-person matches.
+    def _fold_tokens(text: str) -> set[str]:
+        folded = unicodedata.normalize("NFKD", text)
+        folded = "".join(c for c in folded if not unicodedata.combining(c))
+        return set(re.findall(r"[a-z]+", folded.lower()))
+
+    def _name_variants(full: str) -> list[str]:
+        parts = full.split()
+        out = [full]
+        if len(parts) >= 3:
+            out += [
+                f"{parts[0]} {parts[-1]}",
+                f"{parts[0]} {parts[1]}",
+                " ".join(parts[:-1]),
+                f"{parts[0]} {'-'.join(parts[1:])}",
+            ]
+        if len(parts) == 2:
+            out += [f"{full} (cyclist)", f"{parts[1]} {parts[0]}"]
+        out.append(re.sub(r"\b(van|de|der|den)\b", lambda m: m.group(1).capitalize(), full))
+        out.append(re.sub(r"\b(Mc|Mac)([a-z])", lambda m: m.group(1) + m.group(2).upper(), full))
+        out.append(re.sub(r"O[\u2019']([a-z])", lambda m: "O'" + m.group(1).upper(), full))
+        return list(dict.fromkeys(out))
+
+    def _fetch_cyclist_pages(titles: list[str]) -> dict[str, dict[str, Any]]:
+        """Batch-fetch pages by title; keep only cyclist-infobox pages."""
+        pages: dict[str, dict[str, Any]] = {}
+        alias: dict[str, str] = {}
+        for i in range(0, len(titles), batch_size):
+            batch = titles[i : i + batch_size]
+            params = {
+                "action": "query",
+                "titles": "|".join(batch),
+                "prop": "pageimages|revisions",
+                "pithumbsize": 240,
+                "rvprop": "content",
+                "rvslots": "main",
+                "rvsection": 0,
+                "redirects": 1,
+                "format": "json",
+                "formatversion": 2,
+            }
+            try:
+                data = _http_get_json(f"{WIKIPEDIA_API}?{urllib.parse.urlencode(params)}", timeout=25)
+            except Exception:
+                continue
+            query = data.get("query") or {}
+            for norm in query.get("normalized") or []:
+                alias[norm["from"]] = norm["to"]
+            for redir in query.get("redirects") or []:
+                alias[redir["from"]] = redir["to"]
+            for page in query.get("pages") or []:
+                if page.get("missing"):
+                    continue
+                revs = page.get("revisions") or []
+                wikitext = (revs[0].get("slots", {}).get("main", {}) or {}).get("content", "") if revs else ""
+                if "Infobox cyclist" not in wikitext:
+                    continue
+                w = _parse_infobox_metric(wikitext, "weight", "kg")
+                h = _parse_infobox_metric(wikitext, "height", "cm")
+                pages[page["title"]] = {
+                    "photoUrl": (page.get("thumbnail") or {}).get("source"),
+                    "weightKg": round(w, 1) if w is not None and 45 <= w <= 105 else None,
+                    "heightCm": int(round(h)) if h is not None and 150 <= h <= 210 else None,
+                    "riderType": _parse_wiki_rider_type(wikitext),
+                }
+            time.sleep(0.15)
+        # Resolve requested titles through normalization/redirects.
+        resolved: dict[str, dict[str, Any]] = {}
+        for title in titles:
+            t = alias.get(title, title)
+            t = alias.get(t, t)
+            if t in pages:
+                resolved[title] = pages[t]
+        return resolved
+
+    still_missing = [
+        full for full in names if full not in enriched or not any(enriched[full].values())
+    ]
+    variant_to_full: dict[str, list[str]] = {}
+    for full in still_missing:
+        for variant in _name_variants(full):
+            variant_to_full.setdefault(variant, []).append(full)
+    for variant, entry in _fetch_cyclist_pages(list(variant_to_full)).items():
+        for full in variant_to_full[variant]:
+            if full not in enriched or not any(enriched[full].values()):
+                enriched[full] = entry
+
+    still_missing = [
+        full for full in names if full not in enriched or not any(enriched[full].values())
+    ]
+    search_titles: dict[str, str] = {}
+    for full in still_missing:
+        params = {
+            "action": "query",
+            "list": "search",
+            "srsearch": f"{full} cyclist",
+            "srlimit": 5,
+            "format": "json",
+            "formatversion": 2,
+        }
+        try:
+            data = _http_get_json(f"{WIKIPEDIA_API}?{urllib.parse.urlencode(params)}", timeout=25)
+        except Exception:
+            continue
+        name_tokens = _fold_tokens(full)
+        for hit in (data.get("query") or {}).get("search") or []:
+            title = hit.get("title") or ""
+            title_tokens = _fold_tokens(re.sub(r"\(.*\)", "", title))
+            if len(title_tokens) >= 2 and (title_tokens <= name_tokens or name_tokens <= title_tokens):
+                search_titles[title] = full
+                break
+        time.sleep(0.1)
+    for title, entry in _fetch_cyclist_pages(list(search_titles)).items():
+        full = search_titles[title]
+        if full not in enriched or not any(enriched[full].values()):
+            enriched[full] = entry
 
     return enriched
 
