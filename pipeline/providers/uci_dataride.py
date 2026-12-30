@@ -506,6 +506,65 @@ def enrich_from_wikipedia(names: list[str]) -> dict[str, dict[str, Any]]:
                     enriched[fallback_map[short_name]] = pages_by_title[t]
             time.sleep(0.15)
 
+    # Third pass for disambiguated pages (e.g. "Matthew Brennan" ->
+    # "Matthew Brennan (cyclist)"), which the plain-name query misses entirely.
+    # Plain-name queries can also land on a disambiguation page (which mentions
+    # "cyclist" and passes the filter) yielding an all-null entry; retry those too.
+    missing = [
+        full
+        for full in names
+        if full not in enriched or not any(enriched[full].values())
+    ]
+    for i in range(0, len(missing), batch_size):
+        batch = missing[i : i + batch_size]
+        params = {
+            "action": "query",
+            "titles": "|".join(f"{full} (cyclist)" for full in batch),
+            "prop": "pageimages|revisions",
+            "pithumbsize": 240,
+            "rvprop": "content",
+            "rvslots": "main",
+            "rvsection": 0,
+            "redirects": 1,
+            "format": "json",
+            "formatversion": 2,
+        }
+        try:
+            data = _http_get_json(f"{WIKIPEDIA_API}?{urllib.parse.urlencode(params)}", timeout=25)
+        except Exception:
+            continue
+        query = data.get("query") or {}
+        alias_to_canonical = {}
+        for norm in query.get("normalized") or []:
+            alias_to_canonical[norm["from"]] = norm["to"]
+        for redir in query.get("redirects") or []:
+            alias_to_canonical[redir["from"]] = redir["to"]
+        pages_by_title = {}
+        for page in query.get("pages") or []:
+            if page.get("missing"):
+                continue
+            revs = page.get("revisions") or []
+            wikitext = (revs[0].get("slots", {}).get("main", {}) or {}).get("content", "") if revs else ""
+            if wikitext and not any(
+                kw in wikitext.lower()
+                for kw in ("cyclist", "cycling", "worldtour", "proteam", "uci", "pro cycling", "bicycle")
+            ):
+                continue
+            w = _parse_infobox_metric(wikitext, "weight", "kg")
+            h = _parse_infobox_metric(wikitext, "height", "cm")
+            pages_by_title[page["title"]] = {
+                "photoUrl": (page.get("thumbnail") or {}).get("source"),
+                "weightKg": round(w, 1) if w is not None and 45 <= w <= 105 else None,
+                "heightCm": int(round(h)) if h is not None and 150 <= h <= 210 else None,
+                "riderType": _parse_wiki_rider_type(wikitext),
+            }
+        for full in batch:
+            t = alias_to_canonical.get(f"{full} (cyclist)", f"{full} (cyclist)")
+            t = alias_to_canonical.get(t, t)
+            if t in pages_by_title:
+                enriched[full] = pages_by_title[t]
+        time.sleep(0.15)
+
     return enriched
 
 
