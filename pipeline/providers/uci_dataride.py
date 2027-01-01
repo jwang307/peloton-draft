@@ -13,11 +13,14 @@ import datetime as dt
 import json
 import logging
 import re
+import threading
 import time
 import unicodedata
 import urllib.parse
 import urllib.request
 from typing import Any
+
+import requests
 
 logger = logging.getLogger(__name__)
 
@@ -55,24 +58,54 @@ RANKING_STAGE_RACE = 236
 RANKING_ONE_DAY = 237
 
 
-def _http_get_json(url: str, timeout: int = 25) -> Any:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+_thread_local = threading.local()
 
 
-def _http_post_json(path: str, payload: dict[str, Any], timeout: int = 12) -> Any:
-    body = urllib.parse.urlencode(payload).encode("utf-8")
-    req = urllib.request.Request(
-        DATARIDE_BASE + path,
-        data=body,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+def _get_session() -> requests.Session:
+    sess = getattr(_thread_local, "session", None)
+    if sess is None:
+        sess = requests.Session()
+        sess.headers.update({"User-Agent": USER_AGENT})
+        _thread_local.session = sess
+    return sess
+
+
+def _http_get_json(url: str, timeout: int = 25, retries: int = 3) -> Any:
+    sess = _get_session()
+    last_exc: Exception | None = None
+    for attempt in range(retries):
+        try:
+            resp = sess.get(url, timeout=timeout)
+            if resp.status_code in (429, 500, 502, 503, 504) and attempt < retries - 1:
+                time.sleep(1.5 * (2**attempt))
+                continue
+            resp.raise_for_status()
+            return resp.json()
+        except Exception as exc:
+            last_exc = exc
+            if attempt < retries - 1:
+                time.sleep(1.5 * (2**attempt))
+    raise last_exc  # type: ignore[misc]
+
+
+def _http_post_json(path: str, payload: dict[str, Any], timeout: int = 25, retries: int = 3) -> Any:
+    sess = _get_session()
+    url = DATARIDE_BASE + path
+    headers = {"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"}
+    last_exc: Exception | None = None
+    for attempt in range(retries):
+        try:
+            resp = sess.post(url, data=payload, headers=headers, timeout=timeout)
+            if resp.status_code in (429, 500, 502, 503, 504) and attempt < retries - 1:
+                time.sleep(1.5 * (2**attempt))
+                continue
+            resp.raise_for_status()
+            return resp.json()
+        except Exception as exc:
+            last_exc = exc
+            if attempt < retries - 1:
+                time.sleep(1.5 * (2**attempt))
+    raise last_exc  # type: ignore[misc]
 
 
 def _parse_dotnet_date(raw: str | None) -> str | None:
@@ -883,14 +916,18 @@ def build_verified_worldtour_catalog(
     top_targets = wt_rows[:results_top_n]
     logger.info("Fetching official UCI race-by-race results for top %d WorldTour riders...", len(top_targets))
 
-    def _fetch_one(args: tuple[int, dict[str, Any]]) -> tuple[int, list[dict[str, Any]]]:
+    failed_fetches = 0
+
+    def _fetch_one(args: tuple[int, dict[str, Any]]) -> tuple[int, list[dict[str, Any]], bool]:
         pos, row = args
         obj_id = int(row["ObjectId"])
+        had_error = False
         try:
             r2026 = fetch_rider_uci_results(obj_id, prev_season_id, prev_world_moment, take=35)
         except Exception as exc:
             logger.warning("Skipping 2026 results for %s (%s)", row.get("DisplayName"), exc)
             r2026 = []
+            had_error = True
 
         r2027: list[dict[str, Any]] = []
         if dt.date.today().year >= target_season:
@@ -899,6 +936,7 @@ def build_verified_worldtour_catalog(
                 r2027 = [x for x in r2027_all if x["season"] >= target_season]
             except Exception as exc:
                 logger.warning("Skipping %d results for %s (%s)", target_season, row.get("DisplayName"), exc)
+                had_error = True
 
         seen_keys = set()
         merged: list[dict[str, Any]] = []
@@ -908,11 +946,18 @@ def build_verified_worldtour_catalog(
                 merged.append(item)
         if pos % 30 == 0:
             logger.info("Fetched official UCI results for %d / %d riders", pos, len(top_targets))
-        return obj_id, merged
+        return obj_id, merged, had_error
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
-        for obj_id, res_list in pool.map(_fetch_one, enumerate(top_targets, start=1)):
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        for obj_id, res_list, had_error in pool.map(_fetch_one, enumerate(top_targets, start=1)):
             results_by_obj_id[obj_id] = res_list
+            if had_error:
+                failed_fetches += 1
+
+    if top_targets and failed_fetches > len(top_targets) * 0.5:
+        raise RuntimeError(
+            f"UCI DataRide results fetch failed for {failed_fetches}/{len(top_targets)} riders; aborting to avoid pushing incomplete data."
+        )
 
     # Enrich portraits, heights, and weights via Wikipedia Action API
     formatted_names = [_format_uci_display_name(str(r["DisplayName"])) for r in wt_rows]

@@ -2,9 +2,9 @@ name: Daily 2027 UCI Points Sync
 
 on:
   schedule:
-    # Runs daily at 06:00 UTC against official UCI DataRide (dataride.uci.ch)
+    # Runs daily at 06:23 UTC (off the top of the hour) against official UCI DataRide (dataride.uci.ch)
     # Also keeps Supabase Free Tier active all season
-    - cron: '0 6 * * *'
+    - cron: '23 6 * * *'
   workflow_dispatch:
 
 jobs:
