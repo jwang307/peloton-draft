@@ -79,18 +79,11 @@ def push_payload_to_supabase(payload: dict) -> None:
             "uci_rank": r.get("uciRank"),
             "active": True,
         }
-        if existing and "id" in existing:
-            row["id"] = existing["id"]
-
         rider_rows.append(row)
 
     logger.info("Upserting %d official WorldTour riders into Supabase...", len(rider_rows))
     for i in range(0, len(rider_rows), 100):
-        batch = rider_rows[i : i + 100]
-        if all("id" in item for item in batch):
-            sb.table("riders").upsert(batch, on_conflict="id").execute()
-        else:
-            sb.table("riders").upsert(batch, on_conflict="pcs_slug").execute()
+        sb.table("riders").upsert(rider_rows[i : i + 100], on_conflict="pcs_slug").execute()
 
     # Re-fetch id mappings to ensure result rows point to correct foreign key IDs
     fresh_db = sb.table("riders").select("id, pcs_slug, uci_id").execute().data or []
