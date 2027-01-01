@@ -48,10 +48,21 @@ def push_payload_to_supabase(payload: dict) -> None:
     sb = get_supabase_client()
     riders_in = payload["riders"]
 
-    rider_rows = [
-        {
-            "pcs_slug": r["pcsSlug"],
-            "uci_id": r.get("uciId"),
+    # Match against existing riders in Supabase by uci_id / pcs_slug to preserve database IDs,
+    # keep existing slugs stable, and avoid duplicate key constraint conflicts on uci_id.
+    db_rows = sb.table("riders").select("id, pcs_slug, uci_id").execute().data or []
+    uci_to_db = {str(row["uci_id"]): row for row in db_rows if row.get("uci_id")}
+    slug_to_db = {row["pcs_slug"]: row for row in db_rows if row.get("pcs_slug")}
+
+    rider_rows = []
+    for r in riders_in:
+        uci_id = str(r.get("uciId") or "")
+        pcs_slug = r["pcsSlug"]
+        existing = (uci_id and uci_to_db.get(uci_id)) or slug_to_db.get(pcs_slug)
+
+        row = {
+            "pcs_slug": existing["pcs_slug"] if existing else pcs_slug,
+            "uci_id": uci_id or None,
             "full_name": r["fullName"],
             "nationality": r["nationality"],
             "team_name": r["teamName"],
@@ -68,15 +79,23 @@ def push_payload_to_supabase(payload: dict) -> None:
             "uci_rank": r.get("uciRank"),
             "active": True,
         }
-        for r in riders_in
-    ]
+        if existing and "id" in existing:
+            row["id"] = existing["id"]
+
+        rider_rows.append(row)
 
     logger.info("Upserting %d official WorldTour riders into Supabase...", len(rider_rows))
     for i in range(0, len(rider_rows), 100):
-        sb.table("riders").upsert(rider_rows[i : i + 100], on_conflict="pcs_slug").execute()
+        batch = rider_rows[i : i + 100]
+        if all("id" in item for item in batch):
+            sb.table("riders").upsert(batch, on_conflict="id").execute()
+        else:
+            sb.table("riders").upsert(batch, on_conflict="pcs_slug").execute()
 
-    db_rows = sb.table("riders").select("id, pcs_slug").execute().data
-    slug_to_id = {row["pcs_slug"]: row["id"] for row in db_rows}
+    # Re-fetch id mappings to ensure result rows point to correct foreign key IDs
+    fresh_db = sb.table("riders").select("id, pcs_slug, uci_id").execute().data or []
+    slug_to_id = {row["pcs_slug"]: row["id"] for row in fresh_db}
+    uci_to_id = {str(row["uci_id"]): row["id"] for row in fresh_db if row.get("uci_id")}
 
     result_rows = []
     upcoming_rows = []
@@ -84,7 +103,8 @@ def push_payload_to_supabase(payload: dict) -> None:
     season = int(payload.get("season", 2027))
 
     for r in riders_in:
-        rid = slug_to_id.get(r["pcsSlug"])
+        uci_str = str(r.get("uciId") or "")
+        rid = (uci_str and uci_to_id.get(uci_str)) or slug_to_id.get(r["pcsSlug"])
         if not rid:
             continue
         for res in r.get("results", []):

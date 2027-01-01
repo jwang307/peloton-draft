@@ -105,7 +105,12 @@ def _format_uci_display_name(display_name: str) -> str:
             in_surname = False
             given_parts.append(tok)
 
-    if not given_parts or not surname_parts:
+    if not given_parts and len(tokens) >= 2:
+        # If the entire name was in ALL CAPS (e.g. "BARRENETXEA GOLZARRI JON"),
+        # treat the last token as the given name and preceding tokens as surname.
+        surname_parts = tokens[:-1]
+        given_parts = [tokens[-1].title()]
+    elif not given_parts or not surname_parts:
         return display_name.strip()
 
     particles = {"van", "der", "den", "de", "la", "le", "di", "da", "del", "della", "du", "ten", "ter", "dos", "das"}
